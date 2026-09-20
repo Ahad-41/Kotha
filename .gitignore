@@ -1,0 +1,36 @@
+node_modules/
+.next/
+dist/
+build/
+.expo/
+.env
+.env.*
+!.env.example
+storage/
+*.log
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# ML
+ml-service/checkpoints/*
+!ml-service/checkpoints/.gitkeep
+ml-training/data/
+ml-training/runs/
+ml-training/outputs/
+*.pth
+*.onnx
+*.ckpt
+
+# personal test recordings
+ml-training/samples/*.wav
+ml-training/samples/*.m4a
+!ml-training/samples/.gitkeep
+ml-training/out_*/
+/my_rec.m4a
