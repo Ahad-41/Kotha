@@ -1,0 +1,138 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  user
+  admin
+
+  @@map("user_role")
+}
+
+enum AudioSource {
+  upload
+  record
+  live
+  chat
+
+  @@map("audio_source")
+}
+
+enum JobStatus {
+  queued
+  processing
+  done
+  failed
+  canceled
+
+  @@map("job_status")
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique
+  passwordHash    String    @map("password_hash")
+  name            String
+  role            UserRole  @default(user)
+  language        String    @default("bn")
+  avatarKey       String?   @map("avatar_key")
+  defaultModelId  String?   @map("default_model_id")
+  autoTranscribe  Boolean   @default(false) @map("auto_transcribe")
+  isAi            Boolean   @default(false) @map("is_ai")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  refreshTokens   RefreshToken[]
+  audioFiles      AudioFile[]
+  enhancementJobs EnhancementJob[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash")
+  expiresAt  DateTime  @map("expires_at")
+  revokedAt  DateTime? @map("revoked_at")
+  userAgent  String?   @map("user_agent")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model Model {
+  id                String   @id
+  label             String
+  supportsStreaming Boolean  @default(false) @map("supports_streaming")
+  params            BigInt?
+  license           String?
+  avgRtf            Decimal? @map("avg_rtf") @db.Decimal(6, 3)
+  isDefault         Boolean  @default(false) @map("is_default")
+  isActive          Boolean  @default(true) @map("is_active")
+
+  jobs EnhancementJob[]
+
+  @@map("models")
+}
+
+model AudioFile {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @map("user_id") @db.Uuid
+  title            String?
+  source           AudioSource
+  originalKey      String    @map("original_key")
+  originalMime     String    @map("original_mime")
+  originalBytes    BigInt    @map("original_bytes")
+  input16kKey      String?   @map("input16k_key")
+  enhancedWavKey   String?   @map("enhanced_wav_key")
+  enhancedMp3Key   String?   @map("enhanced_mp3_key")
+  durationSec      Decimal?  @map("duration_sec") @db.Decimal(10, 3)
+  sha256           String    @db.Char(64)
+  createdAt        DateTime  @default(now()) @map("created_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  user User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs EnhancementJob[]
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([sha256])
+  @@map("audio_files")
+}
+
+model EnhancementJob {
+  id           String    @id @default(uuid()) @db.Uuid
+  audioId      String    @map("audio_id") @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  modelId      String    @map("model_id")
+  strength     Int       @default(100)
+  status       JobStatus @default(queued)
+  attempts     Int       @default(0)
+  processingMs Int?      @map("processing_ms")
+  rtf          Decimal?  @db.Decimal(6, 3)
+  cacheHitOf   String?   @map("cache_hit_of") @db.Uuid
+  errorCode    String?   @map("error_code")
+  errorMessage String?   @map("error_message")
+  queuedAt     DateTime  @default(now()) @map("queued_at")
+  startedAt    DateTime? @map("started_at")
+  finishedAt   DateTime? @map("finished_at")
+
+  audio       AudioFile        @relation(fields: [audioId], references: [id], onDelete: Cascade)
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  model       Model            @relation(fields: [modelId], references: [id])
+  cacheSource EnhancementJob?  @relation("JobCache", fields: [cacheHitOf], references: [id])
+  cachedBy    EnhancementJob[] @relation("JobCache")
+
+  @@index([audioId])
+  @@index([userId, status])
+  @@map("enhancement_jobs")
+}
