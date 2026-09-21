@@ -6,7 +6,8 @@ build/
 .env
 .env.*
 !.env.example
-storage/
+/backend/storage/
+/docs/
 *.log
 .DS_Store
 

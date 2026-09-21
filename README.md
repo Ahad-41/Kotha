@@ -33,7 +33,6 @@ pnpm install
 | `docs/05-ROADMAP.md` | Phases and task checklist |
 | `docs/06-ML-PLAN.md` | DPDFNet model, Phase 0 checks, fine-tuning plan |
 | `docs/07-DECISIONS.md` | Decision log |
-| `docs/00-START-HERE.md` | **Start here**: plan on one page, day-1 steps, prompts |
 | `docs/prompts/` | Ready prompts for Claude Code |
 | `ml-training/README.md` | Phase 0: test DPDFNet on your PC and VPS |
 
