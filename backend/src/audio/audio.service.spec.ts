@@ -10,6 +10,9 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { PrismaService } from '../common/prisma/prisma.service';
 import * as ffmpegUtil from '../common/audio/ffmpeg.util';
 import { STORAGE_SERVICE } from '../storage/storage.service';
+import { JobsService } from '../jobs/jobs.service';
+import { AiService } from '../ai/ai.service';
+import { MlServiceClient } from '../ml-service/ml-service.client';
 import { AudioService } from './audio.service';
 
 jest.mock('../common/audio/ffmpeg.util');
@@ -97,6 +100,18 @@ describe('AudioService', () => {
                 configValues[key] ?? fallback,
             ),
           },
+        },
+        {
+          provide: JobsService,
+          useValue: { enqueueTranscription: jest.fn() },
+        },
+        {
+          provide: AiService,
+          useValue: { summarizeTranscript: jest.fn() },
+        },
+        {
+          provide: MlServiceClient,
+          useValue: { getQuality: jest.fn(), transcribe: jest.fn() },
         },
       ],
     }).compile();

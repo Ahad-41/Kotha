@@ -46,12 +46,22 @@ export class HttpExceptionFilter implements ExceptionFilter {
       if (typeof body === 'string') {
         message = body;
       } else if (typeof body === 'object' && body !== null) {
-        const bodyObj = body as { message?: string | string[]; error?: string };
+        const bodyObj = body as {
+          message?: string | string[];
+          error?: string;
+          code?: string;
+        };
         if (Array.isArray(bodyObj.message)) {
           message = 'Validation failed';
           details = bodyObj.message;
         } else if (typeof bodyObj.message === 'string') {
           message = bodyObj.message;
+        }
+        // Lets a thrown exception request a specific domain error code
+        // (e.g. `new ConflictException({ code: 'PHONE_TAKEN', message: '...' })`)
+        // instead of the coarse status-based default.
+        if (typeof bodyObj.code === 'string') {
+          code = bodyObj.code;
         }
       }
     } else if (exception instanceof Error) {

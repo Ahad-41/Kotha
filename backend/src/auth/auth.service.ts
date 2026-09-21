@@ -8,18 +8,12 @@ import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../common/prisma/prisma.service';
+import { PublicUser, toPublicUser } from '../users/user.mapper';
 import { LoginDto } from './dto/login.dto';
 import { SignupDto } from './dto/signup.dto';
 import { JwtPayload } from './types/jwt-payload.type';
 
-export interface PublicUser {
-  id: string;
-  email: string;
-  name: string;
-  language: string;
-  avatarUrl: string | null;
-  createdAt: Date;
-}
+export type { PublicUser };
 
 export interface AuthResult {
   user: PublicUser;
@@ -54,7 +48,7 @@ export class AuthService {
       user.role,
       userAgent,
     );
-    return { user: this.toPublicUser(user), ...tokens };
+    return { user: toPublicUser(user), ...tokens };
   }
 
   async login(dto: LoginDto, userAgent?: string): Promise<AuthResult> {
@@ -76,7 +70,7 @@ export class AuthService {
       user.role,
       userAgent,
     );
-    return { user: this.toPublicUser(user), ...tokens };
+    return { user: toPublicUser(user), ...tokens };
   }
 
   async refresh(
@@ -146,23 +140,5 @@ export class AuthService {
 
   private hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
-  }
-
-  private toPublicUser(user: {
-    id: string;
-    email: string;
-    name: string;
-    language: string;
-    avatarKey: string | null;
-    createdAt: Date;
-  }): PublicUser {
-    return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      language: user.language,
-      avatarUrl: user.avatarKey ?? null,
-      createdAt: user.createdAt,
-    };
   }
 }

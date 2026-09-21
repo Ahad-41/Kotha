@@ -3,8 +3,10 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
+import { AiModule } from './ai/ai.module';
 import { AudioModule } from './audio/audio.module';
 import { AuthModule } from './auth/auth.module';
+import { ChatModule } from './chat/chat.module';
 import { envValidationSchema } from './common/config/env.validation';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
@@ -13,6 +15,7 @@ import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { HealthModule } from './health/health.module';
 import { JobsModule } from './jobs/jobs.module';
+import { LiveModule } from './live/live.module';
 import { MlServiceModule } from './ml-service/ml-service.module';
 import { ModelsModule } from './models/models.module';
 import { StorageModule } from './storage/storage.module';
@@ -64,6 +67,9 @@ import { UsersModule } from './users/users.module';
     ModelsModule,
     AudioModule,
     JobsModule,
+    AiModule,
+    ChatModule,
+    LiveModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

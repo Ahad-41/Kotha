@@ -14,6 +14,13 @@ enum UserRole {
   @@map("user_role")
 }
 
+enum MessagePermission {
+  everyone
+  nobody
+
+  @@map("message_permission")
+}
+
 enum AudioSource {
   upload
   record
@@ -33,6 +40,32 @@ enum JobStatus {
   @@map("job_status")
 }
 
+enum ConversationType {
+  direct
+  group
+  assistant
+
+  @@map("conversation_type")
+}
+
+enum MessageType {
+  text
+  voice
+  system
+
+  @@map("message_type")
+}
+
+enum MessageStatus {
+  sending
+  sent
+  delivered
+  read
+  failed
+
+  @@map("message_status")
+}
+
 model User {
   id              String    @id @default(uuid()) @db.Uuid
   email           String    @unique
@@ -41,6 +74,8 @@ model User {
   role            UserRole  @default(user)
   language        String    @default("bn")
   avatarKey       String?   @map("avatar_key")
+  phone           String?   @unique
+  messagePermission MessagePermission @default(everyone) @map("message_permission")
   defaultModelId  String?   @map("default_model_id")
   autoTranscribe  Boolean   @default(false) @map("auto_transcribe")
   isAi            Boolean   @default(false) @map("is_ai")
@@ -48,9 +83,14 @@ model User {
   updatedAt       DateTime  @updatedAt @map("updated_at")
   deletedAt       DateTime? @map("deleted_at")
 
-  refreshTokens   RefreshToken[]
-  audioFiles      AudioFile[]
-  enhancementJobs EnhancementJob[]
+  refreshTokens        RefreshToken[]
+  audioFiles           AudioFile[]
+  enhancementJobs      EnhancementJob[]
+  createdConversations Conversation[]       @relation("ConversationCreator")
+  conversationMembers  ConversationMember[]
+  sentMessages         Message[]            @relation("SentMessages")
+  aiUsages             AiUsage[]
+  liveSessions         LiveSession[]
 
   @@map("users")
 }
@@ -80,7 +120,8 @@ model Model {
   isDefault         Boolean  @default(false) @map("is_default")
   isActive          Boolean  @default(true) @map("is_active")
 
-  jobs EnhancementJob[]
+  jobs         EnhancementJob[]
+  liveSessions LiveSession[]
 
   @@map("models")
 }
@@ -101,8 +142,12 @@ model AudioFile {
   createdAt        DateTime  @default(now()) @map("created_at")
   deletedAt        DateTime? @map("deleted_at")
 
-  user User              @relation(fields: [userId], references: [id], onDelete: Cascade)
-  jobs EnhancementJob[]
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  jobs          EnhancementJob[]
+  transcript    Transcript?
+  qualityReport QualityReport?
+  messages      Message[]
+  liveSessions  LiveSession[]
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([sha256])
@@ -135,4 +180,119 @@ model EnhancementJob {
   @@index([audioId])
   @@index([userId, status])
   @@map("enhancement_jobs")
+}
+
+model Transcript {
+  id           String    @id @default(uuid()) @db.Uuid
+  audioId      String    @unique @map("audio_id") @db.Uuid
+  language     String
+  text         String
+  segments     Json
+  summary      String?
+  translation  Json?
+  usedEnhanced Boolean   @default(true) @map("used_enhanced")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  audio AudioFile @relation(fields: [audioId], references: [id], onDelete: Cascade)
+
+  @@map("transcripts")
+}
+
+model QualityReport {
+  id         String    @id @default(uuid()) @db.Uuid
+  audioId    String    @unique @map("audio_id") @db.Uuid
+  beforeJson Json      @map("before_json")
+  afterJson  Json      @map("after_json")
+  noiseType  String?   @map("noise_type")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  audio AudioFile @relation(fields: [audioId], references: [id], onDelete: Cascade)
+
+  @@map("quality_reports")
+}
+
+model Conversation {
+  id        String           @id @default(uuid()) @db.Uuid
+  type      ConversationType
+  title     String?
+  createdBy String?          @map("created_by") @db.Uuid
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  creator  User?                @relation("ConversationCreator", fields: [createdBy], references: [id], onDelete: SetNull)
+  members  ConversationMember[]
+  messages Message[]
+
+  @@map("conversations")
+}
+
+model ConversationMember {
+  conversationId    String    @map("conversation_id") @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  lastReadMessageId String?   @map("last_read_message_id") @db.Uuid
+  joinedAt          DateTime  @default(now()) @map("joined_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@map("conversation_members")
+}
+
+model Message {
+  id             String        @id @default(uuid()) @db.Uuid
+  conversationId String        @map("conversation_id") @db.Uuid
+  senderId       String        @map("sender_id") @db.Uuid
+  type           MessageType
+  body           String?
+  audioId        String?       @map("audio_id") @db.Uuid
+  status         MessageStatus @default(sent)
+  replyToId      String?       @map("reply_to_id") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at")
+  editedAt       DateTime?     @map("edited_at")
+  deletedAt      DateTime?     @map("deleted_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  audio        AudioFile?   @relation(fields: [audioId], references: [id], onDelete: SetNull)
+  replyTo      Message?     @relation("MessageReplies", fields: [replyToId], references: [id], onDelete: SetNull)
+  replies      Message[]    @relation("MessageReplies")
+
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@map("messages")
+}
+
+model AiUsage {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  feature      String
+  provider     String
+  model        String?
+  inputTokens  Int?     @map("input_tokens")
+  outputTokens Int?     @map("output_tokens")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("ai_usage")
+}
+
+model LiveSession {
+  id            String    @id @default(uuid()) @db.Uuid
+  userId        String    @map("user_id") @db.Uuid
+  modelId       String    @map("model_id")
+  roomId        String?   @map("room_id") @db.Uuid
+  startedAt     DateTime  @default(now()) @map("started_at")
+  endedAt       DateTime? @map("ended_at")
+  avgLatencyMs  Int?      @map("avg_latency_ms")
+  avgRtf        Decimal?  @map("avg_rtf") @db.Decimal(6, 3)
+  droppedFrames Int       @default(0) @map("dropped_frames")
+  audioId       String?   @map("audio_id") @db.Uuid
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  model Model      @relation(fields: [modelId], references: [id])
+  audio AudioFile? @relation(fields: [audioId], references: [id], onDelete: SetNull)
+
+  @@index([userId, startedAt(sort: Desc)])
+  @@map("live_sessions")
 }

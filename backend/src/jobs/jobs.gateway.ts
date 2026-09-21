@@ -6,7 +6,7 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { JwtPayload } from '../auth/types/jwt-payload.type';
+import { resolveSocketUser } from '../common/ws/resolve-socket-user';
 
 export interface JobUpdatedPayload {
   jobId: string;
@@ -29,20 +29,14 @@ export class JobsGateway implements OnGatewayConnection {
   ) {}
 
   handleConnection(client: Socket): void {
-    const token = client.handshake.auth?.token as string | undefined;
-    if (!token) {
+    const payload = resolveSocketUser(client, this.jwtService, {
+      secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
+    });
+    if (!payload) {
       client.disconnect(true);
       return;
     }
-
-    try {
-      const payload = this.jwtService.verify<JwtPayload>(token, {
-        secret: this.configService.getOrThrow<string>('JWT_ACCESS_SECRET'),
-      });
-      client.join(`user:${payload.sub}`);
-    } catch {
-      client.disconnect(true);
-    }
+    client.join(`user:${payload.sub}`);
   }
 
   emitJobUpdated(userId: string, payload: JobUpdatedPayload): void {

@@ -6,10 +6,11 @@ import { EnhanceProcessor } from './enhance.processor';
 import { JobsController } from './jobs.controller';
 import { JobsGateway } from './jobs.gateway';
 import { JobsService } from './jobs.service';
+import { TranscribeProcessor } from './transcribe.processor';
 
 @Module({
   imports: [
-    BullModule.registerQueue({ name: 'enhance' }),
+    BullModule.registerQueue({ name: 'enhance' }, { name: 'transcribe' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
@@ -19,7 +20,7 @@ import { JobsService } from './jobs.service';
     }),
   ],
   controllers: [JobsController],
-  providers: [JobsService, EnhanceProcessor, JobsGateway],
-  exports: [JobsGateway],
+  providers: [JobsService, EnhanceProcessor, TranscribeProcessor, JobsGateway],
+  exports: [JobsGateway, JobsService],
 })
 export class JobsModule {}

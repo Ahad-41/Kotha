@@ -16,6 +16,7 @@ export const envValidationSchema = Joi.object({
 
   STORAGE_DRIVER: Joi.string().valid('local', 's3').default('local'),
   STORAGE_DIR: Joi.string().default('./storage'),
+  STORAGE_ENCRYPTION_KEY: Joi.string().min(16).required(),
   MAX_UPLOAD_MB: Joi.number().default(25),
   MAX_AUDIO_SECONDS: Joi.number().default(120),
   RETENTION_DAYS: Joi.number().default(30),

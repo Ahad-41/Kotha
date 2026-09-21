@@ -22,6 +22,7 @@ import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RequestUser } from '../common/types/request-user.type';
 import { AudioService } from './audio.service';
 import { ListAudioQueryDto } from './dto/list-audio-query.dto';
+import { TranscribeAudioDto } from './dto/transcribe-audio.dto';
 import { UpdateAudioDto } from './dto/update-audio.dto';
 import { UploadAudioDto } from './dto/upload-audio.dto';
 
@@ -106,5 +107,31 @@ export class AudioController {
     );
     res.set({ 'Content-Type': mime });
     return new StreamableFile(stream);
+  }
+
+  @Post(':id/transcribe')
+  @HttpCode(HttpStatus.ACCEPTED)
+  transcribe(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+    @Body() dto: TranscribeAudioDto,
+  ) {
+    return this.audioService.transcribe(user.id, id, dto);
+  }
+
+  @Get(':id/transcript')
+  getTranscript(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.audioService.getTranscript(user.id, id);
+  }
+
+  @Post(':id/summarize')
+  @HttpCode(HttpStatus.ACCEPTED)
+  summarize(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.audioService.summarize(user.id, id);
+  }
+
+  @Get(':id/quality')
+  getQuality(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return this.audioService.getQuality(user.id, id);
   }
 }

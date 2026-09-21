@@ -77,4 +77,86 @@ export class MlServiceClient {
       rtf: Number(response.headers.get('x-rtf')),
     };
   }
+
+  async transcribe(params: { wav: Buffer; language?: string }): Promise<{
+    language: string;
+    text: string;
+    segments: Array<{ start: number; end: number; text: string }>;
+  }> {
+    const form = new FormData();
+    form.append(
+      'file',
+      new Blob([new Uint8Array(params.wav)], { type: 'audio/wav' }),
+      'input.wav',
+    );
+    if (params.language) {
+      form.append('language', params.language);
+    }
+
+    const response = await fetch(`${this.baseUrl}/v1/transcribe`, {
+      method: 'POST',
+      body: form,
+      headers: this.authHeaders(),
+    });
+
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as {
+        error?: { code?: string; message?: string };
+      } | null;
+      throw new MlServiceError(
+        response.status,
+        body?.error?.code ?? 'INTERNAL',
+        body?.error?.message ??
+          `ml-service /v1/transcribe failed: ${response.status}`,
+      );
+    }
+
+    return response.json();
+  }
+
+  async getQuality(params: { beforeWav: Buffer; afterWav?: Buffer }): Promise<{
+    before: {
+      dnsmos: { sig: number; bak: number; ovr: number };
+      snrDb: number;
+    };
+    after: {
+      dnsmos: { sig: number; bak: number; ovr: number };
+      snrDb: number;
+    } | null;
+    noiseType: string;
+  }> {
+    const form = new FormData();
+    form.append(
+      'before',
+      new Blob([new Uint8Array(params.beforeWav)], { type: 'audio/wav' }),
+      'before.wav',
+    );
+    if (params.afterWav) {
+      form.append(
+        'after',
+        new Blob([new Uint8Array(params.afterWav)], { type: 'audio/wav' }),
+        'after.wav',
+      );
+    }
+
+    const response = await fetch(`${this.baseUrl}/v1/quality`, {
+      method: 'POST',
+      body: form,
+      headers: this.authHeaders(),
+    });
+
+    if (!response.ok) {
+      const body = (await response.json().catch(() => null)) as {
+        error?: { code?: string; message?: string };
+      } | null;
+      throw new MlServiceError(
+        response.status,
+        body?.error?.code ?? 'INTERNAL',
+        body?.error?.message ??
+          `ml-service /v1/quality failed: ${response.status}`,
+      );
+    }
+
+    return response.json();
+  }
 }

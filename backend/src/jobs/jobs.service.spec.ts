@@ -1,3 +1,4 @@
+import { getQueueToken } from '@nestjs/bullmq';
 import { NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { PrismaService } from '../common/prisma/prisma.service';
@@ -6,12 +7,18 @@ import { JobsService } from './jobs.service';
 describe('JobsService', () => {
   let service: JobsService;
   let prisma: { enhancementJob: { findFirst: jest.Mock } };
+  let transcribeQueue: { add: jest.Mock };
 
   beforeEach(async () => {
     prisma = { enhancementJob: { findFirst: jest.fn() } };
+    transcribeQueue = { add: jest.fn() };
 
     const moduleRef = await Test.createTestingModule({
-      providers: [JobsService, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        JobsService,
+        { provide: PrismaService, useValue: prisma },
+        { provide: getQueueToken('transcribe'), useValue: transcribeQueue },
+      ],
     }).compile();
 
     service = moduleRef.get(JobsService);

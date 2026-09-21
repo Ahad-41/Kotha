@@ -28,6 +28,11 @@ import { UpdateAudioDto } from './dto/update-audio.dto';
 import { UploadAudioDto } from './dto/upload-audio.dto';
 import { detectAudioMime, isAcceptedAudioMime } from './magic-bytes.util';
 
+import { AiService } from '../ai/ai.service';
+import { JobsService } from '../jobs/jobs.service';
+import { MlServiceClient } from '../ml-service/ml-service.client';
+import { TranscribeAudioDto } from './dto/transcribe-audio.dto';
+
 const MIME_EXTENSIONS: Record<string, string> = {
   'audio/wav': 'wav',
   'audio/mpeg': 'mp3',
@@ -44,6 +49,9 @@ export class AudioService {
     private readonly configService: ConfigService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
     @InjectQueue('enhance') private readonly enhanceQueue: Queue,
+    private readonly jobsService: JobsService,
+    private readonly aiService: AiService,
+    private readonly mlServiceClient: MlServiceClient,
   ) {}
 
   async create(
@@ -290,5 +298,109 @@ export class AudioService {
       throw new NotFoundException('Audio not found');
     }
     return audio;
+  }
+
+  async transcribe(
+    userId: string,
+    id: string,
+    dto: TranscribeAudioDto,
+  ): Promise<{ jobId: string; message: string }> {
+    await this.ensureOwned(userId, id);
+    const jobId = await this.jobsService.enqueueTranscription({
+      audioId: id,
+      userId,
+      language: dto.language,
+      useEnhanced: dto.useEnhanced ?? true,
+    });
+    return { jobId, message: 'Transcription queued' };
+  }
+
+  async getTranscript(userId: string, id: string) {
+    await this.ensureOwned(userId, id);
+    const transcript = await this.prisma.transcript.findUnique({
+      where: { audioId: id },
+    });
+    if (!transcript) {
+      throw new NotFoundException('Transcript not found');
+    }
+    return {
+      language: transcript.language,
+      text: transcript.text,
+      segments: transcript.segments,
+      summary: transcript.summary,
+      translation: transcript.translation,
+      usedEnhanced: transcript.usedEnhanced,
+      createdAt: transcript.createdAt,
+    };
+  }
+
+  async summarize(userId: string, id: string): Promise<{ summary: string }> {
+    await this.ensureOwned(userId, id);
+    const transcript = await this.prisma.transcript.findUnique({
+      where: { audioId: id },
+    });
+    if (!transcript || !transcript.text) {
+      throw new NotFoundException(
+        'No transcript available to summarize. Please transcribe the audio first.',
+      );
+    }
+    const summary = await this.aiService.summarizeTranscript(
+      transcript.text,
+      userId,
+      transcript.language,
+    );
+    await this.prisma.transcript.update({
+      where: { audioId: id },
+      data: { summary },
+    });
+    return { summary };
+  }
+
+  async getQuality(userId: string, id: string) {
+    const audio = await this.ensureOwned(userId, id);
+    const existing = await this.prisma.qualityReport.findUnique({
+      where: { audioId: id },
+    });
+    if (existing) {
+      return {
+        before: existing.beforeJson,
+        after: existing.afterJson,
+        noiseType: existing.noiseType,
+      };
+    }
+
+    const beforeWav = await this.storage.getBuffer(
+      audio.input16kKey || audio.originalKey,
+    );
+    let afterWav: Buffer | undefined;
+    if (audio.enhancedWavKey) {
+      try {
+        afterWav = await this.storage.getBuffer(audio.enhancedWavKey);
+      } catch {
+        afterWav = undefined;
+      }
+    }
+
+    const result = await this.mlServiceClient.getQuality({
+      beforeWav,
+      afterWav,
+    });
+
+    await this.prisma.qualityReport.upsert({
+      where: { audioId: id },
+      create: {
+        audioId: id,
+        beforeJson: result.before as any,
+        afterJson: (result.after as any) ?? {},
+        noiseType: result.noiseType,
+      },
+      update: {
+        beforeJson: result.before as any,
+        afterJson: (result.after as any) ?? {},
+        noiseType: result.noiseType,
+      },
+    });
+
+    return result;
   }
 }
