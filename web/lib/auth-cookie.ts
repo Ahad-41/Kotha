@@ -7,11 +7,14 @@ export const BACKEND_API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localh
 
 /** Sets the refresh token as an httpOnly cookie — never exposed to client JS. */
 export function setRefreshCookie(response: NextResponse, refreshToken: string): void {
+  const isSecure =
+    process.env.NODE_ENV === "production" &&
+    (process.env.NEXT_PUBLIC_API_URL?.startsWith("https://") ?? false);
   response.cookies.set({
     name: REFRESH_COOKIE_NAME,
     value: refreshToken,
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: isSecure,
     sameSite: "lax",
     path: "/",
     maxAge: REFRESH_COOKIE_MAX_AGE_SECONDS,

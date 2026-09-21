@@ -6,7 +6,9 @@ import { ChatService } from './chat.service';
 
 describe('ChatService', () => {
   let service: ChatService;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mock PrismaService
   let prisma: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mock AiService
   let aiService: any;
 
   beforeEach(async () => {

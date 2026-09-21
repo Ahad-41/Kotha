@@ -8,7 +8,10 @@ import { OpenAiCompatibleProvider } from './providers/openai-compatible.provider
 
 describe('AiService', () => {
   let service: AiService;
-  let prisma: any;
+  let prisma: {
+    user: { findFirst: jest.Mock; upsert: jest.Mock };
+    aiUsage: { count: jest.Mock; create: jest.Mock };
+  };
   let mockProvider: MockLlmProvider;
 
   beforeEach(async () => {
@@ -24,7 +27,7 @@ describe('AiService', () => {
         {
           provide: ConfigService,
           useValue: {
-            get: jest.fn((key: string, def?: any) => {
+            get: jest.fn((key: string, def?: unknown) => {
               if (key === 'AI_DAILY_REQUEST_LIMIT') return 50;
               return def;
             }),

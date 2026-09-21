@@ -390,13 +390,13 @@ export class AudioService {
       where: { audioId: id },
       create: {
         audioId: id,
-        beforeJson: result.before as any,
-        afterJson: (result.after as any) ?? {},
+        beforeJson: result.before as unknown as Prisma.InputJsonValue,
+        afterJson: (result.after ?? {}) as unknown as Prisma.InputJsonValue,
         noiseType: result.noiseType,
       },
       update: {
-        beforeJson: result.before as any,
-        afterJson: (result.after as any) ?? {},
+        beforeJson: result.before as unknown as Prisma.InputJsonValue,
+        afterJson: (result.after ?? {}) as unknown as Prisma.InputJsonValue,
         noiseType: result.noiseType,
       },
     });
