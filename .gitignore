@@ -8,6 +8,8 @@ build/
 !.env.example
 /backend/storage/
 /docs/
+/CLAUDE.md
+/.claude/
 *.log
 .DS_Store
 
