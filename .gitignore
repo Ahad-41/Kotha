@@ -9,6 +9,7 @@ build/
 /backend/storage/
 /docs/
 /CLAUDE.md
+/PROJECT.md
 /.claude/
 *.log
 .DS_Store
@@ -24,16 +25,6 @@ venv/
 # ML
 ml-service/checkpoints/*
 !ml-service/checkpoints/.gitkeep
-ml-training/data/
-ml-training/runs/
-ml-training/outputs/
 *.pth
 *.onnx
 *.ckpt
-
-# personal test recordings
-ml-training/samples/*.wav
-ml-training/samples/*.m4a
-!ml-training/samples/.gitkeep
-ml-training/out_*/
-/my_rec.m4a

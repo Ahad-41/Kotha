@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TerminalPanel } from "@/components/ui/terminal-panel";
 import { LOCALE_COOKIE, LOCALES, type Locale } from "@/i18n/config";
 import { useAuthBootstrap } from "@/hooks/use-auth-bootstrap";
@@ -63,7 +64,10 @@ export default function SettingsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteMe(accessToken as string),
-    onSuccess: () => {
+    onSuccess: async () => {
+      await api.logout(accessToken as string).catch(() => {
+        // best-effort: the account (and its refresh tokens) is already gone
+      });
       clearAuth();
       router.replace("/login");
     },
@@ -266,22 +270,35 @@ export default function SettingsPage() {
 
           <div className="space-y-2">
             <Label>{t("defaultModel")}</Label>
-            <Select value={user.defaultModelId ?? undefined} onValueChange={handleModelChange}>
-              <SelectTrigger className="w-full sm:w-64">
-                <SelectValue placeholder={t("chooseModel")}>
-                  {(value: string | null) =>
-                    modelsQuery.data?.find((model) => model.id === value)?.label ?? t("chooseModel")
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {modelsQuery.data?.map((model) => (
-                  <SelectItem key={model.id} value={model.id}>
-                    {model.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {modelsQuery.isLoading ? (
+              <Skeleton className="h-9 w-full sm:w-64" />
+            ) : modelsQuery.isError ? (
+              <Alert variant="destructive">
+                <AlertDescription className="flex items-center justify-between gap-3">
+                  <span>{tc("loadError")}</span>
+                  <Button variant="outline" size="sm" onClick={() => modelsQuery.refetch()}>
+                    {tc("retry")}
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <Select value={user.defaultModelId ?? undefined} onValueChange={handleModelChange}>
+                <SelectTrigger className="w-full sm:w-64">
+                  <SelectValue placeholder={t("chooseModel")}>
+                    {(value: string | null) =>
+                      modelsQuery.data?.find((model) => model.id === value)?.label ?? t("chooseModel")
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {modelsQuery.data?.map((model) => (
+                    <SelectItem key={model.id} value={model.id}>
+                      {model.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
           </div>
 
           <div className="space-y-2 border-t pt-4">

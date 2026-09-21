@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/app-header";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TerminalPanel } from "@/components/ui/terminal-panel";
 import { useAuthBootstrap } from "@/hooks/use-auth-bootstrap";
 import { api, ApiError, ConversationItem, UserSearchResult } from "@/lib/api";
@@ -93,10 +95,25 @@ export default function ChatInboxPage() {
         </div>
 
         {conversationsQuery.isLoading && (
-          <p className="text-sm text-muted-foreground">{t("loading")}</p>
+          <div className="space-y-2">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <Skeleton key={i} className="h-14 w-full rounded-xl" />
+            ))}
+          </div>
         )}
 
-        {conversations.length === 0 && !conversationsQuery.isLoading && (
+        {conversationsQuery.isError && (
+          <Alert variant="destructive">
+            <AlertDescription className="flex items-center justify-between gap-3">
+              <span>{t("loadError")}</span>
+              <Button variant="outline" size="sm" onClick={() => conversationsQuery.refetch()}>
+                {t("retry")}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {conversations.length === 0 && !conversationsQuery.isLoading && !conversationsQuery.isError && (
           <Card className="border-dashed">
             <CardContent className="flex flex-col items-center justify-center py-12 text-center">
               <p className="text-sm font-medium">No conversations yet</p>

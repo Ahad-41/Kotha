@@ -117,7 +117,7 @@ async def stream(
             blender.push_raw(chunk)
 
             # enhancer.process() is sync/CPU-bound (~1-2ms/hop on dev-machine
-            # numbers, docs/06-ML-PLAN.md) and runs inline on the event loop.
+            # numbers, PROJECT.md §6) and runs inline on the event loop.
             # bench_stream_ws.py --concurrent measures whether this needs
             # asyncio.to_thread() at real concurrency; not added speculatively.
             t0 = time.perf_counter()

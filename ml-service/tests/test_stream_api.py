@@ -45,6 +45,15 @@ def test_unknown_model_returns_error_and_closes(client: TestClient) -> None:
         assert payload["error"]["code"] == "MODEL_NOT_FOUND"
 
 
+def test_dpdfnet4_is_file_mode_only_not_live(client: TestClient) -> None:
+    """ADR-013 (PROJECT.md §7): Phase 0 VPS numbers showed dpdfnet4's
+    parallel-load RTF (~0.95) leaves almost no headroom on a 2-vCPU box, so
+    it was dropped from LIVE_MODELS. It's still valid for offline /v1/enhance."""
+    with client.websocket_connect("/v1/stream?model=dpdfnet4") as ws:
+        payload = ws.receive_json()
+        assert payload["error"]["code"] == "MODEL_NOT_FOUND"
+
+
 def test_bad_sample_rate_returns_error(client: TestClient) -> None:
     with client.websocket_connect("/v1/stream?model=baseline") as ws:
         ws.send_json({"sampleRate": 8000})
@@ -101,16 +110,19 @@ def test_pool_exhaustion_returns_error_until_a_slot_frees_up(
     client: TestClient,
 ) -> None:
     # live_pool_size defaults to 2 (app/core/config.py); hold both slots open.
-    with client.websocket_connect("/v1/stream?model=dpdfnet4") as ws_a:
-        with client.websocket_connect("/v1/stream?model=dpdfnet4") as ws_b:
-            with client.websocket_connect("/v1/stream?model=dpdfnet4") as ws_c:
+    # Uses dpdfnet2 (not dpdfnet4): dpdfnet4 was dropped from LIVE_MODELS by
+    # ADR-013's Phase 0 VPS results (PROJECT.md §6.A6) and no longer has
+    # a live pool at all, which isn't what this test is exercising.
+    with client.websocket_connect("/v1/stream?model=dpdfnet2") as ws_a:
+        with client.websocket_connect("/v1/stream?model=dpdfnet2") as ws_b:
+            with client.websocket_connect("/v1/stream?model=dpdfnet2") as ws_c:
                 payload = ws_c.receive_json()
                 assert payload["error"]["code"] == "INTERNAL"
             ws_b.send_json({"sampleRate": 16000})
             ws_a.send_json({"sampleRate": 16000})
 
     # Both slots have been returned to the pool; a new connection should succeed.
-    with client.websocket_connect("/v1/stream?model=dpdfnet4") as ws_d:
+    with client.websocket_connect("/v1/stream?model=dpdfnet2") as ws_d:
         ws_d.send_json({"sampleRate": 16000})
         ws_d.send_bytes(float32_to_pcm16_bytes(np.zeros(320, dtype=np.float32)))
 
@@ -118,7 +130,7 @@ def test_pool_exhaustion_returns_error_until_a_slot_frees_up(
 def test_streaming_output_is_consistent_with_offline_enhance(
     client: TestClient, noisy_wav_bytes: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """docs/02-DESIGN.md: streaming and offline outputs should be highly
+    """PROJECT.md §2: streaming and offline outputs should be highly
     correlated (same model, same audio) even though they are not bit-identical
     (different STFT centering/latency)."""
     monkeypatch.setattr("app.api.stream.STATS_INTERVAL_S", 0.0)

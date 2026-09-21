@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsObject, IsUUID } from 'class-validator';
 
 /** `call.offer` / `call.answer`: the backend relays `sdp` verbatim to the other
- * participant and never parses it (02-DESIGN.md §6.2.1) — validated only as an
+ * participant and never parses it (PROJECT.md §2.6.2.1) — validated only as an
  * object, not its internal RTCSessionDescriptionInit shape. */
 export class CallSdpDto {
   @ApiProperty({ description: 'The conversation this call happens in' })

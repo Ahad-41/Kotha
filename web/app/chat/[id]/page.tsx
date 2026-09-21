@@ -8,7 +8,10 @@ import { useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { AppHeader } from "@/components/app-header";
 import { FormattedText } from "@/components/formatted-text";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TerminalPanel } from "@/components/ui/terminal-panel";
 import { useAuthBootstrap } from "@/hooks/use-auth-bootstrap";
 import { api, MessageItem } from "@/lib/api";
@@ -71,6 +74,7 @@ export default function ChatDetailPage() {
   const [autoClean, setAutoClean] = useState(true);
   const [streamingAiText, setStreamingAiText] = useState<string | null>(null);
   const [otherUserTyping, setOtherUserTyping] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   const socketRef = useRef<Socket | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -150,6 +154,7 @@ export default function ChatDetailPage() {
         body: bodyText,
       }),
     onSuccess: (newMsg) => {
+      setSendError(null);
       setInputText("");
       queryClient.setQueryData(
         ["chat-messages", conversationId, accessToken],
@@ -162,6 +167,7 @@ export default function ChatDetailPage() {
         body: newMsg.body,
       });
     },
+    onError: () => setSendError(tChat("sendError")),
   });
 
   // Message-composer AI tools (FR-AI-11/12): rewrite the draft in place before sending.
@@ -246,6 +252,7 @@ export default function ChatDetailPage() {
   function handleSendText() {
     const text = inputText.trim();
     if (!text) return;
+    setSendError(null);
     sendMessageMutation.mutate(text);
   }
 
@@ -296,6 +303,29 @@ export default function ChatDetailPage() {
 
         {/* Message Thread */}
         <div className="flex-1 overflow-y-auto space-y-3 pr-2">
+          {messagesQuery.isLoading && (
+            <div className="space-y-3">
+              <Skeleton className="h-10 w-2/3" />
+              <Skeleton className="ml-auto h-10 w-1/2" />
+              <Skeleton className="h-10 w-3/5" />
+            </div>
+          )}
+
+          {messagesQuery.isError && (
+            <Alert variant="destructive">
+              <AlertDescription className="flex items-center justify-between gap-3">
+                <span>{t("loadError")}</span>
+                <Button variant="outline" size="sm" onClick={() => messagesQuery.refetch()}>
+                  {t("retry")}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {!messagesQuery.isLoading && !messagesQuery.isError && messages.length === 0 && (
+            <EmptyState title={tChat("noMessagesYet")} className="p-6" />
+          )}
+
           {messages.map((msg: MessageItem) => {
             const isMine = msg.sender.id === user?.id;
             const isAi = msg.sender.isAi;
@@ -367,6 +397,11 @@ export default function ChatDetailPage() {
 
         {/* Input & Voice Controls */}
         <div className="border-t pt-3 flex flex-col gap-2">
+          {sendError && (
+            <Alert variant="destructive">
+              <AlertDescription>{sendError}</AlertDescription>
+            </Alert>
+          )}
           {isRecording ? (
             <div className="flex items-center justify-between rounded-lg bg-red-500/10 border border-red-500/30 p-2.5 px-4 text-xs text-red-600 dark:text-red-400">
               <div className="flex items-center gap-2 font-mono">

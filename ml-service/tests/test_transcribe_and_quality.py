@@ -1,6 +1,3 @@
-import io
-import pytest
-import soundfile as sf
 from fastapi.testclient import TestClient
 
 

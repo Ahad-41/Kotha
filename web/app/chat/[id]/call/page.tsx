@@ -150,6 +150,17 @@ export default function CallPage() {
           </Alert>
         )}
 
+        {modelsQuery.isError && (
+          <Alert variant="destructive">
+            <AlertDescription className="flex items-center justify-between gap-3">
+              <span>{tc("loadError")}</span>
+              <Button variant="outline" size="sm" onClick={() => modelsQuery.refetch()}>
+                {tc("retry")}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+
         {call.warning?.code === "SLOW_SERVER" && (
           <Alert variant="destructive">
             <AlertDescription>{t("warningSlowServer")}</AlertDescription>

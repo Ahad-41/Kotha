@@ -28,7 +28,7 @@ export default function SignupPage() {
     setIsSubmitting(true);
     try {
       const result = await api.signup({ email, password, name });
-      setAuth(result.accessToken, result.user, result.refreshToken);
+      setAuth(result.accessToken, result.user);
       router.push("/studio");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("genericError"));

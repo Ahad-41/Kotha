@@ -3,7 +3,9 @@ from __future__ import annotations
 import numpy as np
 
 
-def compute_frame_energies(audio: np.ndarray, frame_len: int = 320, hop_len: int = 160) -> np.ndarray:
+def compute_frame_energies(
+    audio: np.ndarray, frame_len: int = 320, hop_len: int = 160
+) -> np.ndarray:
     if len(audio) < frame_len:
         return np.array([np.mean(audio**2) + 1e-12])
     num_frames = 1 + (len(audio) - frame_len) // hop_len

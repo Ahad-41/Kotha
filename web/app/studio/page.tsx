@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TerminalPanel, type TerminalPanelStatusTone } from "@/components/ui/terminal-panel";
 import { useAuthBootstrap } from "@/hooks/use-auth-bootstrap";
 import { useJobStatus } from "@/hooks/use-job-status";
@@ -65,7 +66,7 @@ export default function StudioPage() {
       });
       setResult(uploaded);
     } catch (err) {
-      setUploadError(err instanceof ApiError ? err.message : tc("loading"));
+      setUploadError(err instanceof ApiError ? err.message : tc("loadError"));
     } finally {
       setIsUploading(false);
     }
@@ -174,28 +175,41 @@ export default function StudioPage() {
 
               <div className="space-y-2">
                 <Label>{t("model")}</Label>
-                <Select
-                  value={modelId ?? null}
-                  onValueChange={(value) => setModelId(value ?? undefined)}
-                  disabled={Boolean(result)}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder={modelsQuery.data?.find((m) => m.isDefault)?.label ?? "..."}>
-                      {(value: string | null) =>
-                        modelsQuery.data?.find((m) => m.id === value)?.label ??
-                        modelsQuery.data?.find((m) => m.isDefault)?.label ??
-                        "..."
-                      }
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {modelsQuery.data?.map((model) => (
-                      <SelectItem key={model.id} value={model.id}>
-                        {model.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                {modelsQuery.isLoading ? (
+                  <Skeleton className="h-9 w-full" />
+                ) : modelsQuery.isError ? (
+                  <Alert variant="destructive">
+                    <AlertDescription className="flex items-center justify-between gap-3">
+                      <span>{tc("loadError")}</span>
+                      <Button variant="outline" size="sm" type="button" onClick={() => modelsQuery.refetch()}>
+                        {tc("retry")}
+                      </Button>
+                    </AlertDescription>
+                  </Alert>
+                ) : (
+                  <Select
+                    value={modelId ?? null}
+                    onValueChange={(value) => setModelId(value ?? undefined)}
+                    disabled={Boolean(result)}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder={modelsQuery.data?.find((m) => m.isDefault)?.label ?? "..."}>
+                        {(value: string | null) =>
+                          modelsQuery.data?.find((m) => m.id === value)?.label ??
+                          modelsQuery.data?.find((m) => m.isDefault)?.label ??
+                          "..."
+                        }
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {modelsQuery.data?.map((model) => (
+                        <SelectItem key={model.id} value={model.id}>
+                          {model.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
               </div>
 
               <div className="space-y-2">

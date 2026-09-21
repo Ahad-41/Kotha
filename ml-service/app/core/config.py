@@ -4,10 +4,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 SUPPORTED_MODELS: list[str] = ["baseline", "dpdfnet2", "dpdfnet4"]
 
-# Phase 7 spike (docs/06-ML-PLAN.md): all three variants clear the dev-machine
-# hop-time budget, so all are live-candidates for now. VPS re-validation still
-# owed before this list (and ADR-013) can be called final.
-LIVE_MODELS: list[str] = ["baseline", "dpdfnet2", "dpdfnet4"]
+# Phase 0 VPS confirmation (PROJECT.md §6.A6, ADR-013, 2026-09-21):
+# baseline and dpdfnet2 clear the streaming p99 gate with comfortable margin
+# on a 2-vCPU VPS, including under concurrent load. dpdfnet4 technically
+# clears the solo p99 gate but its 3x-parallel offline RTF (~0.95) leaves
+# almost no headroom on a 2-vCPU box, so it's file-mode only for now.
+LIVE_MODELS: list[str] = ["baseline", "dpdfnet2"]
 
 
 class Settings(BaseSettings):

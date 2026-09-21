@@ -39,7 +39,6 @@ export interface UpdateUserInput {
 export interface AuthResponse {
   user: AuthUser;
   accessToken: string;
-  refreshToken: string;
 }
 
 
@@ -123,19 +122,34 @@ async function request<T>(
 
 const jsonHeaders = { "Content-Type": "application/json" };
 
+// These four hit our own Next.js route handlers (web/app/api/auth/*), not the
+// backend directly — the routes proxy to the backend and manage the refresh
+// token as an httpOnly cookie server-side (see lib/auth-cookie.ts).
+async function authRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(path, {
+    ...options,
+    credentials: "include",
+    headers: { ...jsonHeaders, ...options.headers },
+  });
+  if (!response.ok) {
+    await parseErrorAndThrow(response);
+  }
+  return response.json() as Promise<T>;
+}
+
 export const api = {
   signup: (data: { email: string; password: string; name: string }) =>
-    request<AuthResponse>("/auth/signup", { method: "POST", headers: jsonHeaders, body: JSON.stringify(data) }),
+    authRequest<AuthResponse>("/api/auth/signup", { method: "POST", body: JSON.stringify(data) }),
 
   login: (data: { email: string; password: string }) =>
-    request<AuthResponse>("/auth/login", { method: "POST", headers: jsonHeaders, body: JSON.stringify(data) }),
+    authRequest<AuthResponse>("/api/auth/login", { method: "POST", body: JSON.stringify(data) }),
 
+  refresh: () => authRequest<{ accessToken: string }>("/api/auth/refresh", { method: "POST" }),
 
-  refresh: (refreshToken: string) =>
-    request<{ accessToken: string; refreshToken: string }>("/auth/refresh", {
+  logout: (accessToken: string) =>
+    authRequest<{ ok: boolean }>("/api/auth/logout", {
       method: "POST",
-      headers: jsonHeaders,
-      body: JSON.stringify({ refreshToken }),
+      headers: { Authorization: `Bearer ${accessToken}` },
     }),
 
   me: (accessToken: string) => request<AuthUser>("/users/me", { accessToken }),

@@ -20,7 +20,7 @@ class ModelInfo(BaseModel):
 class Enhancer(Protocol):
     """Offline enhancement adapter, loaded once per model at startup.
 
-    Streaming methods (new_stream/enhance_chunk, docs/02-DESIGN.md 5.2) are
+    Streaming methods (new_stream/enhance_chunk, PROJECT.md 2.5.2) are
     added when Phase 7 (live) needs them — no offline caller needs them yet.
     """
 

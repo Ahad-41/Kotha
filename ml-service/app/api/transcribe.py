@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import soundfile as sf
 from fastapi import APIRouter, Depends, File, Form, UploadFile
-from pydantic import BaseModel
 
 from ..audio.io import read_wav, resample_to_16k
 from ..core.errors import MLServiceError
 from ..core.security import verify_internal_key
-from ..transcription.service import Segment, TranscribeResult, transcription_service
+from ..transcription.service import TranscribeResult, transcription_service
 
 router = APIRouter()
 

@@ -12,7 +12,7 @@ Web (Next.js) / Mobile (React Native)
         |  internal HTTP / WebSocket
    ML Service (FastAPI + DPDFNet/ONNX Runtime, CPU) -> enhancement, transcription, quality score
 ```
-Details: `docs/02-DESIGN.md`.
+Details: `PROJECT.md` §2.
 
 ## Quick start
 ```bash
@@ -26,15 +26,4 @@ pnpm install
 | File | What it is |
 |---|---|
 | `CLAUDE.md` | Rules for Claude Code |
-| `docs/01-REQUIREMENTS.md` | Requirements (functional and non-functional) |
-| `docs/02-DESIGN.md` | Architecture and design |
-| `docs/03-API.md` | REST and WebSocket contract |
-| `docs/04-DATABASE.md` | Database schema |
-| `docs/05-ROADMAP.md` | Phases and task checklist |
-| `docs/06-ML-PLAN.md` | DPDFNet model, Phase 0 checks, fine-tuning plan |
-| `docs/07-DECISIONS.md` | Decision log |
-| `docs/prompts/` | Ready prompts for Claude Code |
-| `ml-training/README.md` | Phase 0: test DPDFNet on your PC and VPS |
-
-## License
-Project code: choose later. Note model licenses in `docs/06-ML-PLAN.md` (DPDFNet is Apache-2.0).
+| `PROJECT.md` | Everything: requirements, design, API, database, roadmap, ML plan, decision log (see its own table of contents) |

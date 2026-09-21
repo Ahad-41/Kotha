@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowRight, Settings } from "lucide-react";
 import { LocaleSwitcher } from "@/components/locale-switcher";
-import type { AuthUser } from "@/lib/api";
+import { api, type AuthUser } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
 
 interface AppHeaderProps {
@@ -25,11 +25,17 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
   const storeUser = useAuthStore((state) => state.user);
+  const accessToken = useAuthStore((state) => state.accessToken);
   const clearAuth = useAuthStore((state) => state.clearAuth);
 
   const currentUser = propUser !== undefined ? propUser : storeUser;
 
-  function handleLogout() {
+  async function handleLogout() {
+    if (accessToken) {
+      await api.logout(accessToken).catch(() => {
+        // best-effort: still clear local state and the httpOnly cookie route already does its own cleanup
+      });
+    }
     clearAuth();
     router.replace("/login");
   }

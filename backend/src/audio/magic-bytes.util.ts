@@ -1,5 +1,5 @@
 // Sniffs the file header rather than trusting the client-supplied extension/MIME
-// (docs/02-DESIGN.md §7: "Check the file header (magic bytes), not only the extension.")
+// (PROJECT.md §2.7: "Check the file header (magic bytes), not only the extension.")
 
 const ACCEPTED_MIME_TYPES = [
   'audio/wav',

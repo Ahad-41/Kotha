@@ -9,6 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { AiService } from '../ai/ai.service';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RequestUser } from '../common/types/request-user.type';
@@ -80,6 +81,7 @@ export class ChatController {
     return this.chatService.searchUsers(user.id, query || '');
   }
 
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post('chat/ai/optimize-message')
   async optimizeMessage(
     @CurrentUser() user: RequestUser,
@@ -89,6 +91,7 @@ export class ChatController {
     return { text };
   }
 
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post('chat/ai/translate-message')
   async translateMessage(
     @CurrentUser() user: RequestUser,
@@ -101,6 +104,7 @@ export class ChatController {
     return { text };
   }
 
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post('assistant/chat')
   assistantChat(
     @CurrentUser() user: RequestUser,

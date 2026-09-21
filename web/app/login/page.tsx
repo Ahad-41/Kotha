@@ -27,7 +27,7 @@ export default function LoginPage() {
     setIsSubmitting(true);
     try {
       const result = await api.login({ email, password });
-      setAuth(result.accessToken, result.user, result.refreshToken);
+      setAuth(result.accessToken, result.user);
       router.push("/studio");
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t("genericError"));

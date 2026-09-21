@@ -1,0 +1,71 @@
+# VPS-only override. Use together with the base file:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile app up -d
+#
+# Swaps locally-built images for the ones CI pushed to GHCR, closes every
+# port except Caddy's, and adds the reverse proxy that terminates HTTPS.
+# IMAGE_TAG defaults to "latest"; a manual rollback is
+#   IMAGE_TAG=<previous-sha> docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile app up -d
+x-logging: &default-logging
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  postgres:
+    <<: *default-logging
+    restart: unless-stopped
+    ports: !reset []
+
+  redis:
+    <<: *default-logging
+    restart: unless-stopped
+    ports: !reset []
+
+  ml-service:
+    <<: *default-logging
+    restart: unless-stopped
+    image: ghcr.io/ahad-41/kotha-ml:${IMAGE_TAG:-latest}
+    build: !reset {}
+
+  backend:
+    <<: *default-logging
+    restart: unless-stopped
+    image: ghcr.io/ahad-41/kotha-backend:${IMAGE_TAG:-latest}
+    build: !reset {}
+    ports: !reset []
+    # .env is written for local dev (NODE_ENV=development) and is shared
+    # as-is with the VPS per ADR-028 - force production here regardless of
+    # what's in that file, since NODE_ENV=development would try to load the
+    # devDependency-only pino-pretty transport, which isn't in this image.
+    environment:
+      NODE_ENV: production
+
+  web:
+    <<: *default-logging
+    restart: unless-stopped
+    image: ghcr.io/ahad-41/kotha-web:${IMAGE_TAG:-latest}
+    build: !reset {}
+    ports: !reset []
+
+  caddy:
+    profiles: ["app"]
+    image: caddy:2-alpine
+    restart: unless-stopped
+    <<: *default-logging
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - web
+
+volumes:
+  caddy_data:
+  caddy_config:

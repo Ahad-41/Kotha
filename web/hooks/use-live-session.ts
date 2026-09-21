@@ -36,7 +36,7 @@ interface UseLiveSessionOptions {
 
 /** Owns the `/ws` socket for one live session: `live.start`/`live.audio`/
  * `live.stop` plus the `live.stats`/`live.warning` server events
- * (docs/03-API.md §9). Mirrors the connection-lifecycle style of
+ * (PROJECT.md §3.10). Mirrors the connection-lifecycle style of
  * use-job-status.ts, but for a session the caller explicitly starts/stops
  * rather than one tied to a single job id. */
 export function useLiveSession({ accessToken, onAudioFrame }: UseLiveSessionOptions) {

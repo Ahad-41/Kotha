@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { Response } from 'express';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RequestUser } from '../common/types/request-user.type';
@@ -34,6 +35,7 @@ const MAX_UPLOAD_BYTES_CEILING = 50 * 1024 * 1024; // coarse safety net; AudioSe
 export class AudioController {
   constructor(private readonly audioService: AudioService) {}
 
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post()
   @ApiConsumes('multipart/form-data')
   @UseInterceptors(

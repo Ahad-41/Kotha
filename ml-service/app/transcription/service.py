@@ -25,7 +25,9 @@ class TranscriptionService:
         self._model: WhisperModel | None = None
 
     def load(self, model_size: str = "base", compute_type: str = "int8") -> None:
-        logger.info("Loading Whisper model: %s (compute_type=%s)", model_size, compute_type)
+        logger.info(
+            "Loading Whisper model: %s (compute_type=%s)", model_size, compute_type
+        )
         self._model = WhisperModel(model_size, device="cpu", compute_type=compute_type)
         logger.info("Whisper model loaded successfully")
 

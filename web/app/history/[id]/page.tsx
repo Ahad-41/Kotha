@@ -4,12 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { JobStatusBadge } from "@/components/job-status-badge";
 import { AudioCompare } from "@/components/studio/audio-compare";
 import { QualityCard } from "@/components/audio/quality-card";
 import { TranscriptViewer } from "@/components/audio/transcript-viewer";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,16 +45,20 @@ export default function HistoryDetailPage() {
     audioQuery.data?.latestJob ?? null,
   );
 
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteAudio(accessToken as string, id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["audio-list"] });
       router.push("/history");
     },
+    onError: () => setDeleteError(t("deleteError")),
   });
 
   function handleDelete() {
     if (window.confirm(t("deleteConfirmBody"))) {
+      setDeleteError(null);
       deleteMutation.mutate();
     }
   }
@@ -111,6 +116,12 @@ export default function HistoryDetailPage() {
             <QualityCard audioId={audioQuery.data.id} accessToken={accessToken} />
 
             <TranscriptViewer audioId={audioQuery.data.id} accessToken={accessToken} />
+
+            {deleteError && (
+              <Alert variant="destructive">
+                <AlertDescription>{deleteError}</AlertDescription>
+              </Alert>
+            )}
 
             <Button variant="destructive" className="w-full" onClick={handleDelete}>
               {t("deleteButton")}

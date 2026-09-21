@@ -7,9 +7,12 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { JobStatusBadge } from "@/components/job-status-badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TerminalPanel } from "@/components/ui/terminal-panel";
 import { useAuthBootstrap } from "@/hooks/use-auth-bootstrap";
 import { api, type JobItem } from "@/lib/api";
@@ -116,13 +119,32 @@ export default function HistoryPage() {
           </Select>
         </div>
 
-        {items.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 p-10 text-center">
-            <p className="text-sm text-muted-foreground">{t("empty")}</p>
-            <Link href="/studio" className={buttonVariants({ variant: "outline", size: "sm" })}>
-              {t("goToStudio")}
-            </Link>
+        {listQuery.isLoading ? (
+          <div className="space-y-3 p-5">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-12 w-full" />
+            ))}
           </div>
+        ) : listQuery.isError ? (
+          <div className="p-5">
+            <Alert variant="destructive">
+              <AlertDescription className="flex items-center justify-between gap-3">
+                <span>{tc("loadError")}</span>
+                <Button variant="outline" size="sm" onClick={() => listQuery.refetch()}>
+                  {tc("retry")}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          </div>
+        ) : items.length === 0 ? (
+          <EmptyState
+            title={t("empty")}
+            action={
+              <Link href="/studio" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                {t("goToStudio")}
+              </Link>
+            }
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left">

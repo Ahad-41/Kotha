@@ -34,6 +34,8 @@
     "navAssistant": "Assistant",
     "navSettings": "Settings",
     "cancel": "Cancel",
+    "loadError": "Couldn't load this. Please try again.",
+    "retry": "Retry",
 
     "status": {
       "queued": "Queued",
@@ -89,7 +91,9 @@
     "stopRecording": "Stop",
     "micError": "Couldn't access the microphone. Check permissions and try again.",
     "recordedLabel": "Recorded {duration}",
-    "recordFirst": "Please record something first"
+    "recordFirst": "Please record something first",
+    "play": "Play",
+    "pause": "Pause"
   },
   "history": {
     "title": "History",
@@ -101,6 +105,7 @@
     "deleteButton": "Delete",
     "deleteConfirmTitle": "Delete this recording?",
     "deleteConfirmBody": "This removes the audio and its enhanced version permanently.",
+    "deleteError": "Couldn't delete this recording. Please try again.",
     "viewButton": "View",
     "backToHistory": "Back to history",
     "detailTitle": "Recording detail",
@@ -197,6 +202,8 @@
     "translateTitle": "Translate this message to English with AI",
     "aiToolError": "AI couldn't process that message. Please try again.",
     "restricted": "Restricted",
-    "restrictedTooltip": "This user isn't accepting messages or calls from new contacts"
+    "restrictedTooltip": "This user isn't accepting messages or calls from new contacts",
+    "noMessagesYet": "No messages yet. Say hello!",
+    "sendError": "Couldn't send your message. Please try again."
   }
 }

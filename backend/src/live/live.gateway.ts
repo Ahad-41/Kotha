@@ -146,7 +146,7 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayDisconnect {
     this.relayToRoom(client, dto.roomId, 'call.ice-candidate', dto);
   }
 
-  /** Video/SDP signaling is opaque, thin relay only (02-DESIGN.md §6.2.1) — the
+  /** Video/SDP signaling is opaque, thin relay only (PROJECT.md §2.6.2.1) — the
    * backend never parses `sdp`/`candidate`, it just forwards them to the other
    * participant. Only relays for a room the sender actually joined via
    * `call.join`. */
@@ -227,7 +227,7 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayDisconnect {
         },
         onError: (error) => {
           // live.warning's `code` is a closed enum (SLOW_SERVER|DROPPED_FRAMES,
-          // docs/03-API.md); ml-service-side errors here are effectively all
+          // PROJECT.md §3); ml-service-side errors here are effectively all
           // "can't keep enhancing this stream", so they map to SLOW_SERVER —
           // the original code/message is kept in the log for diagnosis.
           this.logger.warn(

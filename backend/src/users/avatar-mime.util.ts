@@ -1,5 +1,5 @@
 // Sniffs the file header rather than trusting the client-supplied extension/MIME,
-// same rule as audio uploads (docs/02-DESIGN.md §7), applied to avatar images.
+// same rule as audio uploads (PROJECT.md §2.7), applied to avatar images.
 
 const MIME_EXTENSIONS: Record<string, string> = {
   'image/png': 'png',

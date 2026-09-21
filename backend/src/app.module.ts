@@ -3,12 +3,14 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { AiModule } from './ai/ai.module';
 import { AudioModule } from './audio/audio.module';
 import { AuthModule } from './auth/auth.module';
 import { ChatModule } from './chat/chat.module';
 import { envValidationSchema } from './common/config/env.validation';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
+import { UserAwareThrottlerGuard } from './common/guards/user-aware-throttler.guard';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TimingInterceptor } from './common/interceptors/timing.interceptor';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
@@ -58,6 +60,7 @@ import { UsersModule } from './users/users.module';
         };
       },
     }),
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 60 }]),
     PrismaModule,
     StorageModule,
     MlServiceModule,
@@ -73,6 +76,7 @@ import { UsersModule } from './users/users.module';
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: UserAwareThrottlerGuard },
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: TimingInterceptor },
   ],

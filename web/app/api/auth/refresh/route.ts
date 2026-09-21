@@ -15,7 +15,13 @@ export async function POST(request: NextRequest) {
 
   if (!backendResponse.ok) {
     const errorResponse = await forwardBackendError(backendResponse);
-    clearRefreshCookie(errorResponse);
+    // Only a definitive "this token is invalid/expired/revoked" (401) means
+    // the session is really gone. Anything else (429 rate-limited, 5xx) is
+    // transient — clearing the cookie there would log the user out over a
+    // temporary hiccup instead of letting them just retry with the same cookie.
+    if (backendResponse.status === 401) {
+      clearRefreshCookie(errorResponse);
+    }
     return errorResponse;
   }
 

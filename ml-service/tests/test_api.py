@@ -26,9 +26,14 @@ def test_list_models_shape(client: TestClient) -> None:
     assert len(default_models) == 1
     assert default_models[0]["id"] == "dpdfnet2"
 
+    from app.core.config import LIVE_MODELS
+
     for model in models:
         assert model["license"] == "Apache-2.0"
-        assert model["supportsStreaming"] is True
+        # ADR-013: streaming support now reflects LIVE_MODELS (an operational
+        # decision), not just architectural causality — dpdfnet4 is file-mode
+        # only as of the Phase 0 VPS results.
+        assert model["supportsStreaming"] is (model["id"] in LIVE_MODELS)
         assert isinstance(model["params"], int)
 
 

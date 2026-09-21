@@ -49,7 +49,7 @@ interface UseCallOptions {
  * off `client.data.roomId`, set by `call.join` on this same socket
  * (backend/src/live/live.gateway.ts). Video goes peer-to-peer over WebRTC;
  * audio the user actually hears is the server-enhanced stream, so the local
- * media only ever captures video (docs/02-DESIGN.md §6.2). */
+ * media only ever captures video (PROJECT.md §2.6.2). */
 export function useCall({ accessToken, roomId, modelId, onEnhancedAudioFrame }: UseCallOptions) {
   const socketRef = useRef<Socket | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);

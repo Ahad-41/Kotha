@@ -1,3 +1,4 @@
+import { ThrottlerModule } from '@nestjs/throttler';
 import { Test } from '@nestjs/testing';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -29,6 +30,13 @@ describe('AuthController', () => {
     };
 
     const moduleRef = await Test.createTestingModule({
+      // ThrottlerModule is needed because AuthController's login route
+      // carries @UseGuards(LoginThrottlerGuard), which extends ThrottlerGuard
+      // and needs its DI deps satisfied even though this unit test calls
+      // controller methods directly and never actually triggers the guard.
+      imports: [
+        ThrottlerModule.forRoot([{ name: 'default', ttl: 60000, limit: 60 }]),
+      ],
       controllers: [AuthController],
       providers: [{ provide: AuthService, useValue: authService }],
     }).compile();

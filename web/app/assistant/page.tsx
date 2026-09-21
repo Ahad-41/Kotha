@@ -127,19 +127,28 @@ export default function AssistantPage() {
           {/* Optional Audio Attachment */}
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground hidden sm:inline">Attach Recording:</span>
-            <select
-              aria-label="Attach audio recording"
-              value={selectedAudioId}
-              onChange={(e) => setSelectedAudioId(e.target.value)}
-              className="h-8 max-w-[180px] truncate rounded-md border bg-background px-2 text-xs"
-            >
-              <option value="">None (General Q&A)</option>
-              {audioListQuery.data?.items.map((item: AudioItem) => (
-                <option key={item.id} value={item.id}>
-                  {item.title || "Untitled Recording"}
+            {audioListQuery.isError ? (
+              <Button variant="outline" size="sm" onClick={() => audioListQuery.refetch()}>
+                {t("retry")}
+              </Button>
+            ) : (
+              <select
+                aria-label="Attach audio recording"
+                value={selectedAudioId}
+                onChange={(e) => setSelectedAudioId(e.target.value)}
+                disabled={audioListQuery.isLoading}
+                className="h-8 max-w-[180px] truncate rounded-md border bg-background px-2 text-xs disabled:opacity-50"
+              >
+                <option value="">
+                  {audioListQuery.isLoading ? t("loading") : "None (General Q&A)"}
                 </option>
-              ))}
-            </select>
+                {audioListQuery.data?.items.map((item: AudioItem) => (
+                  <option key={item.id} value={item.id}>
+                    {item.title || "Untitled Recording"}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         </div>
 

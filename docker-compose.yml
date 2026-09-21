@@ -47,7 +47,9 @@ services:
 
   backend:
     profiles: ["app"]
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     env_file: .env
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-kotha}:${POSTGRES_PASSWORD:-kotha}@postgres:5432/${POSTGRES_DB:-kotha}
@@ -68,7 +70,12 @@ services:
 
   web:
     profiles: ["app"]
-    build: ./web
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
+        NEXT_PUBLIC_WS_URL: ${NEXT_PUBLIC_WS_URL:-http://localhost:4000/ws}
     environment:
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:4000/api/v1}
     ports:
