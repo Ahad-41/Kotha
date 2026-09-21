@@ -13,7 +13,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Pre-download models at build time so the container needs no internet at runtime.
 RUN dpdfnet download baseline \
     && dpdfnet download dpdfnet2 \
-    && dpdfnet download dpdfnet4
+    && dpdfnet download dpdfnet4 \
+    && python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8')"
+
 
 COPY app ./app
 
