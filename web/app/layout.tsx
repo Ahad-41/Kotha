@@ -1,10 +1,15 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Manrope, Noto_Sans_Bengali, Space_Grotesk } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
+
+export const viewport: Viewport = {
+  colorScheme: "dark light",
+  themeColor: "#050303",
+};
 
 // Type ramp from docs/DESIGN.md: Manrope for interface/body text, Space
 // Grotesk for headlines, Geist Mono for code/telemetry-style readouts.
@@ -28,10 +33,32 @@ const notoSansBengali = Noto_Sans_Bengali({
   subsets: ["bengali"],
 });
 
-export const metadata: Metadata = {
-  title: "Kotha",
-  description: "AI speech enhancement",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  const isBn = locale === "bn";
+
+  return {
+    title: {
+      default: isBn ? "কথা - AI স্পিচ এনহ্যান্সমেন্ট" : "Kotha - AI Speech Enhancement",
+      template: isBn ? "%s | কথা" : "%s | Kotha",
+    },
+    description: isBn
+      ? "রিয়েল-টাইম AI স্পিচ এনহ্যান্সমেন্ট এবং ভয়েস নয়েজ রিমুভাল প্ল্যাটফর্ম।"
+      : "Real-time AI speech enhancement and voice noise removal platform.",
+    icons: {
+      icon: [
+        { url: "/icon.svg", type: "image/svg+xml" },
+        { url: "/favicon.ico" },
+        { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+        { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+      ],
+      apple: [
+        { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+      ],
+    },
+    manifest: "/site.webmanifest",
+  };
+}
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale();

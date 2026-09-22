@@ -361,7 +361,7 @@ export default function ChatDetailPage() {
                       isEnhanced={Boolean(msg.audio.enhancedWavKey || msg.audio.enhancedMp3Key)}
                     />
                   ) : (
-                    <p>{isAi ? <FormattedText text={msg.body ?? ""} /> : msg.body}</p>
+                    <div>{isAi ? <FormattedText text={msg.body ?? ""} /> : <p className="whitespace-pre-wrap">{msg.body}</p>}</div>
                   )}
                 </div>
                 <span className="text-[9px] text-muted-foreground mt-0.5 px-2">
@@ -378,7 +378,7 @@ export default function ChatDetailPage() {
           {streamingAiText && (
             <div className="flex flex-col items-start">
               <span className="text-[10px] text-primary font-bold mb-0.5 px-2">Kotha AI</span>
-              <div className="rounded-2xl bg-primary/10 border border-primary/20 px-4 py-2 text-xs sm:text-sm text-foreground whitespace-pre-line max-w-[85%]">
+              <div className="rounded-2xl bg-primary/10 border border-primary/20 px-4 py-2.5 text-xs sm:text-sm text-foreground max-w-[85%]">
                 <FormattedText text={streamingAiText} />
                 <span className="inline-block w-1.5 h-3.5 bg-primary ml-1 animate-pulse" />
               </div>

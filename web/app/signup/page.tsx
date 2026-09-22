@@ -9,6 +9,7 @@ import { AppHeader } from "@/components/app-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { api, ApiError } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
+import { KothaLogo } from "@/components/ui/kotha-logo";
 
 export default function SignupPage() {
   const t = useTranslations("auth");
@@ -49,9 +50,10 @@ export default function SignupPage() {
 
             {/* Card Header */}
             <div className="mb-6">
+              <KothaLogo size="md" variant="icon" className="mb-4" />
               <h1 className="font-headline-sm font-bold text-white">{t("signupTitle")}</h1>
-          <p className="font-body-sm text-outline">{t("signupSubtitle")}</p>
-        </div>
+              <p className="font-body-sm text-outline">{t("signupSubtitle")}</p>
+            </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {error && (

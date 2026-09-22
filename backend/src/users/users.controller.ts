@@ -18,6 +18,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { Response } from 'express';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { Public } from '../common/decorators/public.decorator';
 import { RequestUser } from '../common/types/request-user.type';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UsersService } from './users.service';
@@ -61,13 +62,18 @@ export class UsersController {
     return this.usersService.updateAvatar(user.id, file);
   }
 
+  @Public()
   @Get(':id/avatar')
   async streamAvatar(
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
     const { stream, mime } = await this.usersService.getAvatarStream(id);
-    res.set({ 'Content-Type': mime });
+    res.set({
+      'Content-Type': mime,
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+      'Cache-Control': 'public, max-age=60',
+    });
     return new StreamableFile(stream);
   }
 }

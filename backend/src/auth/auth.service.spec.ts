@@ -174,6 +174,36 @@ describe('AuthService', () => {
         UnauthorizedException,
       );
     });
+
+    it('allows rotation within grace period for recently revoked token', async () => {
+      prisma.refreshToken.findUnique.mockResolvedValue({
+        id: 'rt-recent',
+        userId: baseUser.id,
+        revokedAt: new Date(Date.now() - 5000), // revoked 5s ago
+        expiresAt: new Date(Date.now() + 100000),
+      });
+      prisma.user.findUnique.mockResolvedValue(baseUser);
+      prisma.refreshToken.create.mockResolvedValue({});
+
+      const result = await authService.refresh('recent-token');
+      expect(result.accessToken).toBe('signed-access-token');
+      expect(prisma.refreshToken.update).not.toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: 'rt-recent' } }),
+      );
+    });
+
+    it('throws UnauthorizedException for a token revoked beyond grace period', async () => {
+      prisma.refreshToken.findUnique.mockResolvedValue({
+        id: 'rt-old',
+        userId: baseUser.id,
+        revokedAt: new Date(Date.now() - 35000), // revoked 35s ago (> 30s)
+        expiresAt: new Date(Date.now() + 100000),
+      });
+
+      await expect(authService.refresh('old-revoked-token')).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
   });
 
   describe('logout', () => {

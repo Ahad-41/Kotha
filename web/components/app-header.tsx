@@ -1,23 +1,25 @@
 "use client";
 
 import Link from "next/link";
+import { useState, useRef, useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ArrowRight, Settings } from "lucide-react";
+import { ArrowRight, ChevronDown, LogOut, Settings } from "lucide-react";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { api, type AuthUser } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
+import { KothaLogo } from "@/components/ui/kotha-logo";
 
 interface AppHeaderProps {
   user?: AuthUser | null;
 }
 
 const NAV_LINKS = [
-  { href: "/studio", label: "Studio" },
-  { href: "/live", label: "Live" },
-  { href: "/chat", label: "Chat" },
-  { href: "/history", label: "History" },
-  { href: "/assistant", label: "AI Assistant" },
+  { href: "/studio", labelKey: "navStudio" },
+  { href: "/live", labelKey: "navLive" },
+  { href: "/chat", labelKey: "navChat" },
+  { href: "/history", labelKey: "navHistory" },
+  { href: "/assistant", labelKey: "navAssistant" },
 ] as const;
 
 export function AppHeader({ user: propUser }: AppHeaderProps) {
@@ -29,6 +31,44 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
   const clearAuth = useAuthStore((state) => state.clearAuth);
 
   const currentUser = propUser !== undefined ? propUser : storeUser;
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        profileRef.current &&
+        !profileRef.current.contains(event.target as Node)
+      ) {
+        setIsProfileOpen(false);
+      }
+    }
+    if (isProfileOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+      return () => document.removeEventListener("mousedown", handleClickOutside);
+    }
+  }, [isProfileOpen]);
+
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
+  const showAvatar = Boolean(currentUser?.avatarUrl && failedAvatarUrl !== currentUser.avatarUrl);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setIsProfileOpen(false);
+      }
+    }
+    if (isProfileOpen) {
+      document.addEventListener("keydown", handleKeyDown);
+      return () => document.removeEventListener("keydown", handleKeyDown);
+    }
+  }, [isProfileOpen]);
+
+  const displayName =
+    currentUser?.name?.trim() ||
+    currentUser?.email?.trim() ||
+    currentUser?.phone?.trim() ||
+    "User";
 
   async function handleLogout() {
     if (accessToken) {
@@ -42,14 +82,14 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
 
   return (
     <header className="flex w-full flex-wrap items-center justify-between gap-4 rounded-xl border border-surface-variant bg-surface-container-lowest px-4 py-2.5 md:px-6">
-      {/* Brand Wordmark */}
+      {/* Brand Logo & Wordmark */}
       <div className="flex items-center gap-4 lg:gap-6">
         <Link
           href="/"
-          className="flex items-center gap-2 font-headline-sm font-bold tracking-tight text-on-surface uppercase"
+          className="flex items-center transition-opacity hover:opacity-90"
+          aria-label="Kotha Home"
         >
-          <span className="inline-block h-2.5 w-2.5 bg-primary-container" />
-          <span>KOTHA</span>
+          <KothaLogo size="sm" variant="full" label={t("appName")} />
         </Link>
       </div>
 
@@ -65,11 +105,11 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
               href={link.href}
               className={
                 isActive
-                  ? "border-b-2 border-primary-container pb-0.5 font-label-md text-label-md text-primary font-medium"
-                  : "border-b-2 border-transparent pb-0.5 font-label-md text-label-md text-outline transition-colors hover:text-on-surface"
+                  ? "border-b-2 border-primary-container pb-0.5 font-label-md text-label-md text-white font-semibold"
+                  : "border-b-2 border-transparent pb-0.5 font-label-md text-label-md text-neutral-300 transition-colors hover:text-white"
               }
             >
-              {link.label}
+              {t(link.labelKey)}
             </Link>
           );
         })}
@@ -80,44 +120,127 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
         {/* Language Switcher */}
         <LocaleSwitcher />
 
-        {/* Settings Icon Link */}
-        <Link
-          href="/settings"
-          className={`flex items-center justify-center rounded border border-[#262626] bg-[#141113] p-1.5 text-outline transition-colors hover:text-on-surface ${
-            pathname === "/settings" ? "border-primary-container text-white" : ""
-          }`}
-          title="Settings"
-        >
-          <Settings className="h-[18px] w-[18px]" />
-        </Link>
-
-        {/* User Badge / Actions */}
+        {/* User Profile Menu or Guest Login/Signup */}
         {currentUser ? (
-          <div className="flex items-center gap-2">
-            <span className="hidden max-w-[140px] truncate rounded border border-[#262626] bg-[#141113] px-2.5 py-1 font-code-sm text-code-sm text-outline md:block lg:max-w-[200px]">
-              {currentUser.email}
-            </span>
-
+          <div ref={profileRef} className="relative inline-block text-left">
             <button
-              onClick={handleLogout}
-              className="rounded border border-[#262626] bg-[#141113] px-3 py-1 font-code-sm text-code-sm text-outline transition-colors hover:border-primary-container hover:text-white"
+              type="button"
+              onClick={() => setIsProfileOpen((prev) => !prev)}
+              aria-haspopup="true"
+              aria-expanded={isProfileOpen}
+              className="flex items-center gap-2 rounded-full border border-[#333333] bg-[#141113] py-1 pl-1 pr-2.5 font-label-md text-sm text-neutral-200 transition-colors hover:border-neutral-500 hover:text-white focus:outline-none focus:ring-1 focus:ring-primary"
             >
-              {t("logout")}
+              {/* Avatar Picture or Fallback Initials */}
+              {showAvatar ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={`${api.avatarUrl(currentUser.id)}?v=${encodeURIComponent(currentUser.avatarUrl || "")}`}
+                  alt={displayName}
+                  onError={() => setFailedAvatarUrl(currentUser.avatarUrl)}
+                  className="h-6 w-6 rounded-full object-cover ring-1 ring-[#333333]"
+                />
+              ) : (
+                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/30 text-[11px] font-bold text-white ring-1 ring-primary/50">
+                  {displayName.charAt(0).toUpperCase()}
+                </div>
+              )}
+
+              {/* Display Name */}
+              <span className="max-w-[110px] truncate text-xs font-medium text-neutral-200 sm:max-w-[160px]">
+                {displayName}
+              </span>
+
+              <ChevronDown
+                className={`h-3 w-3 text-neutral-400 transition-transform duration-200 ${
+                  isProfileOpen ? "rotate-180 text-white" : ""
+                }`}
+              />
             </button>
+
+            {/* Smart Profile Dropdown */}
+            {isProfileOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-2 z-50 min-w-[220px] overflow-hidden rounded-xl border border-[#333333] bg-[#141113] p-1.5 shadow-2xl backdrop-blur-md animate-in fade-in-0 zoom-in-95 duration-100"
+              >
+                {/* User Info Header */}
+                <div className="flex items-center gap-3 border-b border-[#262626] px-3 py-2.5">
+                  {showAvatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={`${api.avatarUrl(currentUser.id)}?v=${encodeURIComponent(currentUser.avatarUrl || "")}`}
+                      alt={displayName}
+                      onError={() => setFailedAvatarUrl(currentUser.avatarUrl)}
+                      className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-[#333333]"
+                    />
+                  ) : (
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/30 text-sm font-bold text-white ring-1 ring-primary/50">
+                      {displayName.charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="flex min-w-0 flex-col">
+                    <p className="truncate text-sm font-semibold text-white">
+                      {displayName}
+                    </p>
+                    {currentUser.email && (
+                      <p className="truncate font-code-sm text-xs text-neutral-400">
+                        {currentUser.email}
+                      </p>
+                    )}
+                    {!currentUser.email && currentUser.phone && (
+                      <p className="truncate font-code-sm text-xs text-neutral-400">
+                        {currentUser.phone}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Settings Item */}
+                <div className="py-1">
+                  <Link
+                    href="/settings"
+                    onClick={() => setIsProfileOpen(false)}
+                    className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-label-md transition-colors ${
+                      pathname === "/settings"
+                        ? "bg-primary/20 text-white font-medium"
+                        : "text-neutral-300 hover:bg-[#221c1f] hover:text-white"
+                    }`}
+                  >
+                    <Settings className="h-4 w-4 text-neutral-400" />
+                    <span>{t("navSettings")}</span>
+                  </Link>
+                </div>
+
+                {/* Logout Action */}
+                <div className="border-t border-[#262626] pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsProfileOpen(false);
+                      handleLogout();
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-label-md text-red-400 transition-colors hover:bg-red-500/10 hover:text-red-300"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>{t("logout")}</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex items-center gap-2">
             <Link
               href="/login"
-              className="rounded border border-[#262626] bg-[#141113] px-3 py-1.5 font-label-md text-label-md text-outline transition-colors hover:border-primary-container hover:text-white"
+              className="rounded border border-[#333333] bg-[#141113] px-3 py-1.5 font-label-md text-label-md text-neutral-200 transition-colors hover:border-primary-container hover:text-white"
             >
-              Log In
+              {t("login")}
             </Link>
             <Link
               href="/signup"
               className="flex items-center gap-1 rounded border-t border-[#8e1528] bg-primary-container px-3.5 py-1.5 font-label-md text-label-md font-medium text-white shadow-sm transition-all hover:bg-[#8e1528]"
             >
-              <span>Get Started</span>
+              <span>{t("getStarted")}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>

@@ -52,6 +52,7 @@
 }
 
 :root {
+  color-scheme: dark;
   --font-sans: var(--font-manrope), var(--font-noto-bengali), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-space-grotesk), var(--font-noto-bengali), ui-sans-serif, system-ui, sans-serif;
   /* Obsidian Crimson Engineering system (docs/DESIGN.md, docs/code.html) as default */
@@ -90,6 +91,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   /* Explicit dark mode mapping matching exact docs/DESIGN.md hex values */
   --background: #050303;
   --foreground: #eae0df;
@@ -301,4 +303,46 @@
 }
 .border-surface-variant {
   border-color: #393333;
+}
+
+/* Autofill Dark Mode: Prevent browsers (Chrome/Safari/Edge) from flashing inputs with white/light-blue background */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #141113 inset !important;
+  box-shadow: 0 0 0 1000px #141113 inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff !important;
+  border-color: #262626;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+input:autofill,
+input:autofill:hover,
+input:autofill:focus,
+input:autofill:active {
+  box-shadow: 0 0 0 1000px #141113 inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff !important;
+  border-color: #262626;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+input:-webkit-autofill:focus,
+input:autofill:focus {
+  border-color: #780f20 !important;
+}
+
+/* Fallback for inputs with explicit dark background */
+input.bg-background:-webkit-autofill,
+input.bg-background:-webkit-autofill:hover,
+input.bg-background:-webkit-autofill:focus,
+input.bg-background:-webkit-autofill:active,
+input.bg-background:autofill,
+input.bg-background:autofill:hover,
+input.bg-background:autofill:focus,
+input.bg-background:autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #050303 inset !important;
+  box-shadow: 0 0 0 1000px #050303 inset !important;
 }

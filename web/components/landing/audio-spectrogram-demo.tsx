@@ -127,40 +127,55 @@ export function AudioSpectrogramDemo() {
   const activeBarIndex = Math.floor(progress * 32);
 
   return (
-    <div className="flex flex-col justify-between bg-[#0A0809] p-6">
+    <div className="flex flex-col justify-between bg-[#0A0809] p-5 sm:p-6">
       <div>
-        <div className="mb-4">
-          <span className="font-code-sm text-code-sm uppercase tracking-wider text-outline">
-            Hear the difference
+        <div className="mb-4 flex items-center justify-between">
+          <span className="font-code-sm text-xs font-medium text-neutral-300">
+            Acoustic Comparison
+          </span>
+          <span className="font-code-sm text-[11px] text-neutral-500">
+            {activeTrack ? (activeTrack === "raw" ? "Playing Noisy Sample" : "Playing Clean Sample") : "Click Play to Preview"}
           </span>
         </div>
 
         {/* Top Waveform: Raw Noisy Input */}
-        <div className="mb-5 rounded border border-[#1F1F24] bg-[#0D0B0C] p-3 transition-colors hover:border-[#393333]">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="flex items-center gap-1.5 font-code-sm text-code-sm font-semibold text-amber-500">
-              <span className="inline-block h-1.5 w-1.5 rounded-none bg-amber-500" />
-              BEFORE
-            </span>
-            <div className="flex items-center gap-3">
+        <div
+          className={`mb-4 rounded-xl border p-3.5 transition-all ${
+            activeTrack === "raw"
+              ? "border-amber-500/60 bg-[#120e0f]"
+              : "border-[#1F1F24] bg-[#0D0B0C] hover:border-[#393333]"
+          }`}
+        >
+          <div className="mb-2.5 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="flex items-center gap-1.5 font-code-sm text-xs font-semibold text-amber-500">
+                <span className="inline-block h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+                Original (Noisy)
+              </span>
+              <span className="rounded bg-amber-500/10 px-1.5 py-0.5 font-code-sm text-[10px] text-amber-400 border border-amber-500/20">
+                SNR: -4.8 dB
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => togglePlay("raw")}
-                className={`flex items-center gap-1 rounded border px-2 py-0.5 font-code-sm text-code-sm transition-all ${
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-code-sm text-xs transition-all ${
                   activeTrack === "raw"
-                    ? "border-amber-500 bg-amber-500/20 text-amber-400"
-                    : "border-[#262626] bg-[#141113] text-neutral-300 hover:border-amber-600 hover:text-white"
+                    ? "border border-amber-500 bg-amber-500 text-black font-semibold shadow-lg shadow-amber-500/20"
+                    : "border border-[#262626] bg-[#141113] text-neutral-300 hover:border-amber-600 hover:text-white"
                 }`}
                 title="Play the noisy recording"
               >
                 {activeTrack === "raw" ? (
                   <>
                     <Pause className="h-3 w-3" />
-                    <span>PAUSE</span>
+                    <span>Pause</span>
                   </>
                 ) : (
                   <>
-                    <Play className="h-3 w-3" />
-                    <span>PLAY</span>
+                    <Play className="h-3 w-3 fill-current" />
+                    <span>Play</span>
                   </>
                 )}
               </button>
@@ -168,16 +183,16 @@ export function AudioSpectrogramDemo() {
           </div>
 
           {/* Monotone Waveform with artifacts */}
-          <div className="flex h-16 w-full items-center justify-between gap-[2px]">
+          <div className="flex h-16 w-full items-center justify-between gap-1">
             {RAW_BARS.map((bar, idx) => {
               const isPassed = activeTrack === "raw" && idx <= activeBarIndex;
               const isCurrent = activeTrack === "raw" && idx === activeBarIndex;
               return (
                 <div
                   key={idx}
-                  className={`w-[2px] ${bar.h} ${
+                  className={`flex-1 max-w-[6px] min-w-[2px] rounded-full ${bar.h} ${
                     isCurrent
-                      ? "bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.8)]"
+                      ? "bg-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.9)]"
                       : isPassed
                       ? "bg-amber-400"
                       : bar.color
@@ -189,31 +204,43 @@ export function AudioSpectrogramDemo() {
         </div>
 
         {/* Bottom Waveform: DPDFNet Enhanced */}
-        <div className="rounded border border-primary-container bg-[#0D0B0C] p-3 transition-colors hover:border-[#8e1528]">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="flex items-center gap-1.5 font-code-sm text-code-sm font-semibold text-primary">
-              <span className="inline-block h-1.5 w-1.5 rounded-none bg-primary-container" />
-              AFTER
-            </span>
-            <div className="flex items-center gap-3">
+        <div
+          className={`rounded-xl border p-3.5 transition-all ${
+            activeTrack === "enhanced"
+              ? "border-primary-container bg-[#15090b]"
+              : "border-primary-container/40 bg-[#0D0B0C] hover:border-primary-container"
+          }`}
+        >
+          <div className="mb-2.5 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="flex items-center gap-1.5 font-code-sm text-xs font-semibold text-primary">
+                <span className="inline-block h-2 w-2 rounded-full bg-primary animate-pulse" />
+                Enhanced (DPDFNet)
+              </span>
+              <span className="rounded bg-primary/20 px-1.5 py-0.5 font-code-sm text-[10px] text-primary-foreground border border-primary/40 font-medium">
+                SNR: +27.4 dB
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
               <button
+                type="button"
                 onClick={() => togglePlay("enhanced")}
-                className={`flex items-center gap-1 rounded border px-2 py-0.5 font-code-sm text-code-sm transition-all ${
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-code-sm text-xs transition-all ${
                   activeTrack === "enhanced"
-                    ? "border-primary-container bg-primary-container/30 text-white"
-                    : "border-[#262626] bg-[#141113] text-neutral-300 hover:border-primary-container hover:text-white"
+                    ? "border border-primary-container bg-primary-container text-white font-semibold shadow-lg shadow-primary/30"
+                    : "border border-primary-container/60 bg-[#141113] text-white hover:border-primary-container hover:bg-primary-container/20"
                 }`}
                 title="Play the enhanced recording"
               >
                 {activeTrack === "enhanced" ? (
                   <>
                     <Pause className="h-3 w-3" />
-                    <span>PAUSE</span>
+                    <span>Pause</span>
                   </>
                 ) : (
                   <>
-                    <Play className="h-3 w-3 text-primary" />
-                    <span className="text-white">PLAY</span>
+                    <Play className="h-3 w-3 fill-current text-white" />
+                    <span>Play</span>
                   </>
                 )}
               </button>
@@ -221,16 +248,16 @@ export function AudioSpectrogramDemo() {
           </div>
 
           {/* Clean sharp voice envelopes */}
-          <div className="flex h-16 w-full items-center justify-between gap-[2px]">
+          <div className="flex h-16 w-full items-center justify-between gap-1">
             {ENHANCED_BARS.map((bar, idx) => {
               const isPassed = activeTrack === "enhanced" && idx <= activeBarIndex;
               const isCurrent = activeTrack === "enhanced" && idx === activeBarIndex;
               return (
                 <div
                   key={idx}
-                  className={`w-[2px] ${bar.h} ${
+                  className={`flex-1 max-w-[6px] min-w-[2px] rounded-full ${bar.h} ${
                     isCurrent
-                      ? "bg-primary-container shadow-[0_0_8px_rgba(255,179,180,0.8)]"
+                      ? "bg-white shadow-[0_0_10px_rgba(255,255,255,0.9)]"
                       : isPassed
                       ? "bg-primary-container"
                       : bar.color

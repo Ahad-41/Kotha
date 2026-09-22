@@ -62,28 +62,54 @@ export default function AssistantPage() {
 
     setInputText("");
     const userMsg: ChatMessageView = { role: "user", content: text };
-    setMessages((prev) => [...prev, userMsg]);
+    setMessages((prev) => [...prev, userMsg, { role: "assistant", content: "" }]);
     setIsStreaming(true);
 
     try {
       const audioIds = selectedAudioId ? [selectedAudioId] : undefined;
-      const res = await api.assistantChat(accessToken, {
+      let accumulated = "";
+
+      for await (const chunk of api.assistantChatStream(accessToken, {
         message: text,
         audioIds,
-      });
-
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: res.reply },
-      ]);
+      })) {
+        if (chunk.error) {
+          throw new Error(chunk.error);
+        }
+        if (chunk.token) {
+          accumulated += chunk.token;
+          setMessages((prev) => {
+            const copy = [...prev];
+            const lastIdx = copy.length - 1;
+            if (lastIdx >= 0 && copy[lastIdx].role === "assistant") {
+              copy[lastIdx] = { ...copy[lastIdx], content: accumulated };
+            }
+            return copy;
+          });
+        }
+        if (chunk.done && chunk.reply && !accumulated) {
+          accumulated = chunk.reply;
+          setMessages((prev) => {
+            const copy = [...prev];
+            const lastIdx = copy.length - 1;
+            if (lastIdx >= 0 && copy[lastIdx].role === "assistant") {
+              copy[lastIdx] = { ...copy[lastIdx], content: accumulated };
+            }
+            return copy;
+          });
+        }
+      }
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: `⚠️ Failed to get response: ${(err as Error).message}`,
-        },
-      ]);
+      setMessages((prev) => {
+        const copy = [...prev];
+        const lastIdx = copy.length - 1;
+        const errText = `⚠️ Failed to get response: ${(err as Error).message}`;
+        if (lastIdx >= 0 && copy[lastIdx].role === "assistant" && !copy[lastIdx].content) {
+          copy[lastIdx] = { ...copy[lastIdx], content: errText };
+          return copy;
+        }
+        return [...prev, { role: "assistant", content: errText }];
+      });
     } finally {
       setIsStreaming(false);
     }
@@ -160,13 +186,23 @@ export default function AssistantPage() {
               className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
             >
               <div
-                className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-xs sm:text-sm leading-relaxed ${
+                className={`max-w-[85%] rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed ${
                   msg.role === "user"
-                    ? "bg-primary text-primary-foreground font-medium"
-                    : "bg-muted/80 text-foreground border shadow-sm whitespace-pre-line"
+                    ? "bg-primary text-primary-foreground font-medium whitespace-pre-wrap break-words"
+                    : "bg-[#141113]/90 text-neutral-200 border border-[#262626] shadow-md"
                 }`}
               >
-                <FormattedText text={msg.content} />
+                {msg.content ? (
+                  <FormattedText text={msg.content} />
+                ) : (
+                  <div className="flex items-center gap-1.5 py-1 text-xs text-muted-foreground">
+                    <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary" />
+                    <span>Thinking...</span>
+                  </div>
+                )}
+                {isStreaming && idx === messages.length - 1 && msg.role === "assistant" && msg.content && (
+                  <span className="inline-block h-3.5 w-1.5 ml-1 animate-pulse bg-primary align-middle" />
+                )}
               </div>
             </div>
           ))}

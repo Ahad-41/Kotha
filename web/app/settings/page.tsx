@@ -31,6 +31,8 @@ export default function SettingsPage() {
 
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [phoneInput, setPhoneInput] = useState<string | null>(null);
+  const [avatarTimestamp, setAvatarTimestamp] = useState<number>(() => Date.now());
+  const [avatarError, setAvatarError] = useState<boolean>(false);
 
   useEffect(() => {
     if (!isLoading && !accessToken) {
@@ -77,10 +79,16 @@ export default function SettingsPage() {
     mutationFn: (file: File) => api.uploadAvatar(accessToken as string, file),
     onSuccess: (updated) => {
       setUser(updated);
+      setAvatarTimestamp(Date.now());
+      setAvatarError(false);
       setMessage({ type: "success", text: t("saved") });
     },
-    onError: () => {
-      setMessage({ type: "error", text: t("avatarUploadError") });
+    onError: (err) => {
+      const text =
+        err instanceof ApiError
+          ? err.message
+          : t("avatarUploadError");
+      setMessage({ type: "error", text });
     },
   });
 
@@ -150,11 +158,13 @@ export default function SettingsPage() {
             <Label>{t("profile")}</Label>
             <div className="flex items-center gap-4">
               <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xl font-semibold text-primary">
-                {user.avatarUrl ? (
+                {user.avatarUrl && !avatarError ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={api.avatarUrl(user.id)}
+                    key={avatarTimestamp}
+                    src={`${api.avatarUrl(user.id)}?t=${avatarTimestamp}`}
                     alt={user.name}
+                    onError={() => setAvatarError(true)}
                     className="h-full w-full object-cover"
                   />
                 ) : (

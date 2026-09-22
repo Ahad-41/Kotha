@@ -61,10 +61,23 @@ export class ModelsService implements OnModuleInit {
   }
 
   async findAllActive(): Promise<PublicModel[]> {
-    const models = await this.prisma.model.findMany({
+    let models = await this.prisma.model.findMany({
       where: { isActive: true },
       orderBy: { id: 'asc' },
     });
+    if (models.length === 0) {
+      try {
+        await this.syncFromMlService();
+        models = await this.prisma.model.findMany({
+          where: { isActive: true },
+          orderBy: { id: 'asc' },
+        });
+      } catch (error) {
+        this.logger.warn(
+          `Could not sync models on demand: ${(error as Error).message}`,
+        );
+      }
+    }
     return models.map((model) => ({
       id: model.id,
       label: model.label,

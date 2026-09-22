@@ -78,6 +78,10 @@ describe('UsersController', () => {
     const res = { set: jest.fn() } as unknown as import('express').Response;
     await controller.streamAvatar('user-1', res);
     expect(usersService.getAvatarStream).toHaveBeenCalledWith('user-1');
-    expect(res.set).toHaveBeenCalledWith({ 'Content-Type': 'image/png' });
+    expect(res.set).toHaveBeenCalledWith({
+      'Content-Type': 'image/png',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+      'Cache-Control': 'public, max-age=60',
+    });
   });
 });

@@ -10,9 +10,13 @@ build/
 /docs/
 /CLAUDE.md
 /PROJECT.md
+/AGENTS.md
 /.claude/
 *.log
 .DS_Store
+*.tsbuildinfo
+storage/
+/storage/
 
 # Python
 __pycache__/
@@ -28,3 +32,8 @@ ml-service/checkpoints/*
 *.pth
 *.onnx
 *.ckpt
+
+# Local run scripts
+dev.sh
+run-local.sh
+

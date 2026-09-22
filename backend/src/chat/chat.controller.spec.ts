@@ -23,10 +23,24 @@ describe('ChatController', () => {
       translateMessageToEnglish: jest.fn().mockResolvedValue('Translated text'),
     };
 
+    const chatService = {
+      assistantChatStream: jest
+        .fn()
+        .mockImplementation(async (_userId, _dto, onToken) => {
+          onToken('Hello');
+          onToken(' world');
+          return {
+            conversationId: 'c-1',
+            messageId: 'm-1',
+            reply: 'Hello world',
+          };
+        }),
+    };
+
     const moduleRef = await Test.createTestingModule({
       controllers: [ChatController],
       providers: [
-        { provide: ChatService, useValue: {} },
+        { provide: ChatService, useValue: chatService },
         { provide: AiService, useValue: aiService },
       ],
     }).compile();
@@ -54,5 +68,44 @@ describe('ChatController', () => {
       'user-1',
     );
     expect(result).toEqual({ text: 'Translated text' });
+  });
+
+  it('assistantChatStream writes SSE tokens and final payload to response', async () => {
+    const written: string[] = [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- mock Response
+    const mockRes: any = {
+      setHeader: jest.fn(),
+      flushHeaders: jest.fn(),
+      write: jest.fn((chunk: string) => {
+        written.push(chunk);
+      }),
+      end: jest.fn(),
+    };
+
+    await controller.assistantChatStream(
+      currentUser,
+      { message: 'Hello AI' },
+      mockRes,
+    );
+
+    expect(mockRes.setHeader).toHaveBeenCalledWith(
+      'Content-Type',
+      'text/event-stream; charset=utf-8',
+    );
+    expect(mockRes.write).toHaveBeenCalledWith(
+      `data: ${JSON.stringify({ token: 'Hello' })}\n\n`,
+    );
+    expect(mockRes.write).toHaveBeenCalledWith(
+      `data: ${JSON.stringify({ token: ' world' })}\n\n`,
+    );
+    expect(mockRes.write).toHaveBeenCalledWith(
+      `data: ${JSON.stringify({
+        done: true,
+        conversationId: 'c-1',
+        messageId: 'm-1',
+        reply: 'Hello world',
+      })}\n\n`,
+    );
+    expect(mockRes.end).toHaveBeenCalled();
   });
 });

@@ -15,7 +15,9 @@ export function resolveIsDark(theme: ThemePreference): boolean {
 }
 
 export function applyTheme(theme: ThemePreference): void {
-  document.documentElement.classList.toggle("dark", resolveIsDark(theme));
+  const isDark = resolveIsDark(theme);
+  document.documentElement.classList.toggle("dark", isDark);
+  document.documentElement.style.colorScheme = isDark ? "dark" : "light";
 }
 
 export function setStoredTheme(theme: ThemePreference): void {
@@ -30,6 +32,7 @@ export const THEME_INIT_SCRIPT = `
     var theme = localStorage.getItem(${JSON.stringify(THEME_KEY)}) || "system";
     var isDark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.classList.toggle("dark", isDark);
+    document.documentElement.style.colorScheme = isDark ? "dark" : "light";
   } catch (e) {}
 })();
 `;

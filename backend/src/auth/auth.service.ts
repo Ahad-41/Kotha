@@ -82,8 +82,19 @@ export class AuthService {
       where: { tokenHash },
     });
 
-    if (!stored || stored.revokedAt || stored.expiresAt < new Date()) {
+    if (!stored || stored.expiresAt < new Date()) {
       throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    // Grace period for refresh token rotation (30 seconds):
+    // Allows near-simultaneous calls (e.g. React StrictMode, Fast Refresh, or concurrent tab requests)
+    // to succeed rather than treating the race as a breach and immediately logging the user out.
+    const REFRESH_GRACE_PERIOD_MS = 30 * 1000;
+    if (stored.revokedAt) {
+      const msSinceRevoked = Date.now() - stored.revokedAt.getTime();
+      if (msSinceRevoked > REFRESH_GRACE_PERIOD_MS) {
+        throw new UnauthorizedException('Invalid refresh token');
+      }
     }
 
     const user = await this.prisma.user.findUnique({
@@ -93,10 +104,12 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    await this.prisma.refreshToken.update({
-      where: { id: stored.id },
-      data: { revokedAt: new Date() },
-    });
+    if (!stored.revokedAt) {
+      await this.prisma.refreshToken.update({
+        where: { id: stored.id },
+        data: { revokedAt: new Date() },
+      });
+    }
 
     return this.issueTokens(user.id, user.email, user.role, userAgent);
   }

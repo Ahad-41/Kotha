@@ -437,7 +437,11 @@ export class ChatService {
     };
   }
 
-  async assistantChat(userId: string, dto: AssistantChatDto) {
+  async assistantChatStream(
+    userId: string,
+    dto: AssistantChatDto,
+    onToken: (token: string) => void,
+  ): Promise<{ conversationId: string; reply: string; messageId: string }> {
     let convId = dto.conversationId;
     const aiUser = await this.aiService.getAiUser();
 
@@ -491,7 +495,7 @@ export class ChatService {
       convId,
       promptWithContext,
       userId,
-      () => undefined,
+      onToken,
     );
 
     return {
@@ -499,5 +503,9 @@ export class ChatService {
       reply: aiMessage.body,
       messageId: aiMessage.id,
     };
+  }
+
+  async assistantChat(userId: string, dto: AssistantChatDto) {
+    return this.assistantChatStream(userId, dto, () => undefined);
   }
 }

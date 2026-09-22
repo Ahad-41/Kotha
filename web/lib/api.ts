@@ -1,4 +1,22 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
+function getBaseApiUrl(): string {
+  if (
+    process.env.NEXT_PUBLIC_API_URL &&
+    process.env.NEXT_PUBLIC_API_URL !== "http://localhost:4000/api/v1"
+  ) {
+    return process.env.NEXT_PUBLIC_API_URL;
+  }
+  if (typeof window !== "undefined") {
+    const isLocalhost =
+      window.location.hostname === "localhost" ||
+      window.location.hostname === "127.0.0.1";
+    if (!isLocalhost) {
+      return "/api/v1";
+    }
+  }
+  return process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
+}
+
+export const API_URL = getBaseApiUrl();
 
 export class ApiError extends Error {
   status: number;
@@ -98,18 +116,52 @@ async function parseErrorAndThrow(response: Response): Promise<never> {
   );
 }
 
+let tokenRefreshPromise: Promise<string> | null = null;
+
+async function getOrRefreshToken(): Promise<string> {
+  if (!tokenRefreshPromise) {
+    tokenRefreshPromise = (async () => {
+      try {
+        const { accessToken } = await api.refresh();
+        const { useAuthStore } = await import("@/stores/auth-store");
+        useAuthStore.getState().setAccessToken(accessToken);
+        return accessToken;
+      } finally {
+        tokenRefreshPromise = null;
+      }
+    })();
+  }
+  return tokenRefreshPromise;
+}
+
 async function request<T>(
   path: string,
   options: RequestInit & { accessToken?: string | null } = {},
 ): Promise<T> {
   const { accessToken, headers, ...rest } = options;
-  const response = await fetch(`${API_URL}${path}`, {
+  let response = await fetch(`${API_URL}${path}`, {
     ...rest,
     headers: {
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...headers,
     },
   });
+
+  // If unauthorized and we sent an access token, try refreshing transparently and retry once
+  if (response.status === 401 && accessToken) {
+    try {
+      const newAccessToken = await getOrRefreshToken();
+      response = await fetch(`${API_URL}${path}`, {
+        ...rest,
+        headers: {
+          ...headers,
+          Authorization: `Bearer ${newAccessToken}`,
+        },
+      });
+    } catch {
+      // Refresh failed, continue with original 401 response handling
+    }
+  }
 
   if (!response.ok) {
     await parseErrorAndThrow(response);
@@ -312,6 +364,97 @@ export const api = {
       headers: jsonHeaders,
       body: JSON.stringify(data),
     }),
+
+  assistantChatStream: async function* (
+    accessToken: string,
+    data: { conversationId?: string; message: string; audioIds?: string[] },
+    signal?: AbortSignal,
+  ): AsyncGenerator<
+    {
+      token?: string;
+      done?: boolean;
+      conversationId?: string;
+      messageId?: string;
+      reply?: string;
+      error?: string;
+    },
+    void,
+    void
+  > {
+    let token = accessToken;
+    let response = await fetch(`${API_URL}/assistant/chat/stream`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(data),
+      signal,
+    });
+
+    if (response.status === 401 && token) {
+      try {
+        const newAccessToken = await getOrRefreshToken();
+        token = newAccessToken;
+        response = await fetch(`${API_URL}/assistant/chat/stream`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(data),
+          signal,
+        });
+      } catch {
+        // Continue to regular error handling
+      }
+    }
+
+    if (!response.ok) {
+      const text = await response.text();
+      let msg = `HTTP ${response.status}`;
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed.message) msg = parsed.message;
+      } catch {
+        // use default HTTP error
+      }
+      throw new Error(msg);
+    }
+
+    if (!response.body) {
+      throw new Error("No response body for streaming");
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed || !trimmed.startsWith("data:")) continue;
+          const jsonStr = trimmed.slice(5).trim();
+          if (!jsonStr) continue;
+          try {
+            const parsed = JSON.parse(jsonStr);
+            yield parsed;
+          } catch {
+            // ignore malformed chunk
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  },
 };
 
 export interface TranscriptSegment {

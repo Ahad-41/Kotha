@@ -1,9 +1,14 @@
 {$DOMAIN} {
-	encode gzip
+	@compress {
+		not path /api/v1/* /ws/* /socket.io/*
+	}
+	encode @compress gzip
 
-	@backend path /api/v1/* /api/docs* /ws/*
+	@backend path /api/v1/* /api/docs* /ws/* /socket.io/*
 	handle @backend {
-		reverse_proxy backend:4000
+		reverse_proxy backend:4000 {
+			flush_interval -1
+		}
 	}
 
 	handle {

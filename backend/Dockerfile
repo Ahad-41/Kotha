@@ -36,7 +36,7 @@ RUN pnpm --filter backend prisma:generate
 # --- runtime ---
 FROM node:20-slim AS runtime
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends openssl \
+    && apt-get install -y --no-install-recommends openssl ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /repo
 

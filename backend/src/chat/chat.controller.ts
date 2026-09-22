@@ -7,9 +7,11 @@ import {
   Param,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { Response } from 'express';
 import { AiService } from '../ai/ai.service';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RequestUser } from '../common/types/request-user.type';
@@ -111,5 +113,45 @@ export class ChatController {
     @Body() dto: AssistantChatDto,
   ) {
     return this.chatService.assistantChat(user.id, dto);
+  }
+
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  @Post('assistant/chat/stream')
+  async assistantChatStream(
+    @CurrentUser() user: RequestUser,
+    @Body() dto: AssistantChatDto,
+    @Res() res: Response,
+  ) {
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    try {
+      const result = await this.chatService.assistantChatStream(
+        user.id,
+        dto,
+        (token) => {
+          res.write(`data: ${JSON.stringify({ token })}\n\n`);
+        },
+      );
+      res.write(
+        `data: ${JSON.stringify({
+          done: true,
+          conversationId: result.conversationId,
+          messageId: result.messageId,
+          reply: result.reply,
+        })}\n\n`,
+      );
+    } catch (err) {
+      res.write(
+        `data: ${JSON.stringify({
+          error: (err as Error).message || 'Streaming failed',
+        })}\n\n`,
+      );
+    } finally {
+      res.end();
+    }
   }
 }
