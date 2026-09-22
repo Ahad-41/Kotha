@@ -26,13 +26,13 @@ services:
   ml-service:
     <<: *default-logging
     restart: unless-stopped
-    image: ghcr.io/ahad-41/kotha-ml:${IMAGE_TAG:-latest}
+    image: ghcr.io/ahad-41/kotha-ml:${ML_IMAGE_TAG:-${IMAGE_TAG:-latest}}
     build: !reset {}
 
   backend:
     <<: *default-logging
     restart: unless-stopped
-    image: ghcr.io/ahad-41/kotha-backend:${IMAGE_TAG:-latest}
+    image: ghcr.io/ahad-41/kotha-backend:${BACKEND_IMAGE_TAG:-${IMAGE_TAG:-latest}}
     build: !reset {}
     ports: !reset []
     # .env is written for local dev (NODE_ENV=development) and is shared
@@ -45,7 +45,7 @@ services:
   web:
     <<: *default-logging
     restart: unless-stopped
-    image: ghcr.io/ahad-41/kotha-web:${IMAGE_TAG:-latest}
+    image: ghcr.io/ahad-41/kotha-web:${WEB_IMAGE_TAG:-${IMAGE_TAG:-latest}}
     build: !reset {}
     ports: !reset []
 

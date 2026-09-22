@@ -125,15 +125,26 @@ jobs:
 
             # Determine which services need updating based on path changes
             TARGETS=""
-            if [ "${{ needs.changes.outputs.backend }}" = "true" ]; then TARGETS="$TARGETS backend"; fi
-            if [ "${{ needs.changes.outputs.web }}" = "true" ]; then TARGETS="$TARGETS web"; fi
-            if [ "${{ needs.changes.outputs.ml }}" = "true" ]; then TARGETS="$TARGETS ml-service"; fi
-            if [ "${{ needs.changes.outputs.infra }}" = "true" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ -z "$TARGETS" ]; then
+            if [ "${{ needs.changes.outputs.backend }}" = "true" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              TARGETS="$TARGETS backend"
+              export BACKEND_IMAGE_TAG=${{ github.sha }}
+            fi
+            if [ "${{ needs.changes.outputs.web }}" = "true" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              TARGETS="$TARGETS web"
+              export WEB_IMAGE_TAG=${{ github.sha }}
+            fi
+            if [ "${{ needs.changes.outputs.ml }}" = "true" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              TARGETS="$TARGETS ml-service"
+              export ML_IMAGE_TAG=${{ github.sha }}
+            fi
+            if [ "${{ needs.changes.outputs.infra }}" = "true" ]; then
+              TARGETS="$TARGETS caddy"
+            fi
+            if [ -z "$TARGETS" ]; then
               TARGETS="backend web ml-service caddy"
             fi
 
             echo "Deploying target services:$TARGETS"
-            export IMAGE_TAG=${{ github.sha }}
 
             # Pull and restart only the changed target services
             docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile app pull $TARGETS
