@@ -52,6 +52,12 @@ const THEME_OPTIONS: Array<{
   { id: "system", labelKey: "themeSystem", icon: Monitor },
 ];
 
+function setLocaleCookie(locale: Locale) {
+  if (typeof document !== "undefined") {
+    document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000`;
+  }
+}
+
 export default function SettingsPage() {
   const t = useTranslations("settings");
   const tc = useTranslations("common");
@@ -67,8 +73,17 @@ export default function SettingsPage() {
     text: string;
   } | null>(null);
 
-  const [nameInput, setNameInput] = useState<string>("");
-  const [phoneInput, setPhoneInput] = useState<string>("");
+  const [nameInput, setNameInput] = useState<string>(() => user?.name ?? "");
+  const [phoneInput, setPhoneInput] = useState<string>(() => user?.phone ?? "");
+  const [prevUser, setPrevUser] = useState(user);
+  if (user !== prevUser) {
+    setPrevUser(user);
+    if (user) {
+      setNameInput(user.name ?? "");
+      setPhoneInput(user.phone ?? "");
+    }
+  }
+
   const [avatarTimestamp, setAvatarTimestamp] = useState<number>(() => Date.now());
   const [avatarError, setAvatarError] = useState<boolean>(false);
   const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] = useState(false);
@@ -78,13 +93,6 @@ export default function SettingsPage() {
       router.replace("/login");
     }
   }, [isLoading, accessToken, router]);
-
-  useEffect(() => {
-    if (user) {
-      setNameInput(user.name ?? "");
-      setPhoneInput(user.phone ?? "");
-    }
-  }, [user]);
 
   const modelsQuery = useQuery({
     queryKey: ["models", accessToken],
@@ -152,7 +160,7 @@ export default function SettingsPage() {
   });
 
   function handleLanguageChange(locale: Locale) {
-    document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000`;
+    setLocaleCookie(locale);
     updateMutation.mutate({ language: locale });
     router.refresh();
   }

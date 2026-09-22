@@ -196,7 +196,7 @@ export function useCall({ accessToken, roomId, modelId, video = true, onEnhanced
     }
 
     setStatus((current) => (current === "connecting" ? "waiting" : current));
-  }, [accessToken, modelId, roomId, cleanupMedia]);
+  }, [accessToken, modelId, roomId, cleanupMedia, video]);
 
   const sendFrame = useCallback((frame: ArrayBuffer) => {
     socketRef.current?.emit("live.audio", frame);

@@ -43,17 +43,13 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
     pathname === "/assistant" || pathname.startsWith("/assistant/");
 
   let currentStudioLabel = t("navStudio");
-  let currentStudioHref = "/studio";
 
   if (pathname === "/live" || pathname.startsWith("/live/")) {
     currentStudioLabel = t("navLive");
-    currentStudioHref = "/live";
   } else if (pathname === "/history" || pathname.startsWith("/history/")) {
     currentStudioLabel = t("navHistory");
-    currentStudioHref = "/history";
   } else if (pathname === "/studio" || pathname.startsWith("/studio/")) {
     currentStudioLabel = t("navStudio");
-    currentStudioHref = "/studio";
   }
 
   useEffect(() => {

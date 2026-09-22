@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthBootstrap } from "@/hooks/use-auth-bootstrap";
-import { api, ApiError, type ConversationItem, type FriendItem, type MessageItem, type UserSearchResult } from "@/lib/api";
+import { api, ApiError, type FriendItem, type MessageItem, type UserSearchResult } from "@/lib/api";
 
 function VoiceMessagePlayer({
   audioId,
@@ -68,7 +68,21 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
     initialConversationId ?? null,
   );
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [sidebarWidth, setSidebarWidth] = useState<number>(300);
+  const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
+    if (typeof window === "undefined") return 300;
+    try {
+      const saved = localStorage.getItem("kotha_chat_sidebar_width");
+      if (saved) {
+        const parsed = parseInt(saved, 10);
+        if (!isNaN(parsed) && parsed >= 240 && parsed <= 480) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return 300;
+  });
   const [isDraggingSidebar, setIsDraggingSidebar] = useState<boolean>(false);
   const isResizingRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -110,20 +124,6 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  // Restore sidebar width
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("kotha_chat_sidebar_width");
-      if (saved) {
-        const parsed = parseInt(saved, 10);
-        if (!isNaN(parsed) && parsed >= 240 && parsed <= 480) {
-          setSidebarWidth(parsed);
-        }
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
 
   // Drag resizing for sidebar
   useEffect(() => {
@@ -391,13 +391,19 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
     if (!activeConversationId && conversationsQuery.data && conversationsQuery.data.length > 0) {
       if (typeof window !== "undefined" && window.innerWidth >= 768) {
         const first = conversationsQuery.data[0];
-        setActiveConversationId(first.id);
-        window.history.replaceState(null, "", `/chat/${first.id}`);
+        const timer = setTimeout(() => {
+          setActiveConversationId(first.id);
+          window.history.replaceState(null, "", `/chat/${first.id}`);
+        }, 0);
+        return () => clearTimeout(timer);
       }
     }
   }, [activeConversationId, conversationsQuery.data]);
 
-  const allConversations = conversationsQuery.data || [];
+  const allConversations = useMemo(
+    () => conversationsQuery.data || [],
+    [conversationsQuery.data],
+  );
   const filteredConversations = useMemo(() => {
     if (!filterQuery.trim()) return allConversations;
     return allConversations.filter((conv) => {

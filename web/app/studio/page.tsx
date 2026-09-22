@@ -11,7 +11,6 @@ import { AudioCompare } from "@/components/studio/audio-compare";
 import { AudioRecorder } from "@/components/studio/audio-recorder";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";

@@ -51,7 +51,7 @@ export function ConfirmModal({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isLoading, onClose]);
+  }, [isOpen, isLoading, onClose, showCancel]);
 
   if (!isOpen) return null;
 
