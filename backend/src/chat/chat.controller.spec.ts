@@ -2,6 +2,7 @@ import { Test } from '@nestjs/testing';
 import { AiService } from '../ai/ai.service';
 import { RequestUser } from '../common/types/request-user.type';
 import { ChatController } from './chat.controller';
+import { ChatGateway } from './chat.gateway';
 import { ChatService } from './chat.service';
 
 describe('ChatController', () => {
@@ -29,12 +30,16 @@ describe('ChatController', () => {
         .mockImplementation(async (_userId, _dto, onToken) => {
           onToken('Hello');
           onToken(' world');
-          return {
-            conversationId: 'c-1',
-            messageId: 'm-1',
-            reply: 'Hello world',
-          };
-        }),
+            return {
+              conversationId: 'c-1',
+              messageId: 'm-1',
+              reply: 'Hello world',
+            };
+          }),
+    };
+
+    const chatGateway = {
+      broadcastNewMessage: jest.fn(),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -42,6 +47,7 @@ describe('ChatController', () => {
       providers: [
         { provide: ChatService, useValue: chatService },
         { provide: AiService, useValue: aiService },
+        { provide: ChatGateway, useValue: chatGateway },
       ],
     }).compile();
 

@@ -23,19 +23,16 @@ interface TerminalPanelProps {
  * a monospace path, a status pill) wrapping the actual page content. */
 export function TerminalPanel({ path, statusLabel, statusTone = "idle", className, children }: TerminalPanelProps) {
   return (
-    <div className={cn("overflow-hidden rounded-lg border border-border bg-card", className)}>
-      <div className="flex h-10 shrink-0 items-center justify-between border-b border-border px-4">
+    <div className={cn("overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c0808]/90 backdrop-blur-xl shadow-2xl", className)}>
+      <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/[0.06] px-5 bg-white/[0.02]">
         <div className="flex items-center gap-2 overflow-hidden">
-          <div className="flex shrink-0 items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
-            <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
-            <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
-          </div>
-          <span className="truncate font-mono text-xs text-muted-foreground">{path}</span>
+          <span className="text-xs font-medium tracking-wide text-zinc-400 capitalize">
+            {path.replace("/", " · ")}
+          </span>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-muted-foreground">
+        <div className="flex shrink-0 items-center gap-2 text-xs font-medium text-zinc-400">
           <span className={cn("h-2 w-2 rounded-full", STATUS_DOT[statusTone])} />
-          {statusLabel}
+          <span className="tracking-wide uppercase text-[11px] font-semibold">{statusLabel}</span>
         </div>
       </div>
       {children}

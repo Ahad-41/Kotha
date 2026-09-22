@@ -112,10 +112,18 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         },
       );
 
-      // Broadcast new message to conversation room
+      // Broadcast new message to conversation room and notify members in inbox
       this.server
         .to(`conv:${data.conversationId}`)
         .emit('message.new', message);
+
+      const members = await this.chatService.getConversationMembers(data.conversationId);
+      for (const member of members) {
+        this.server.to(`user:${member.id}`).emit('conversation.update', {
+          conversationId: data.conversationId,
+          lastMessage: message,
+        });
+      }
 
       // Check if message mentions @ai or is addressing the AI
       const isAiTrigger =
@@ -162,6 +170,21 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         conversationId: data.conversationId,
         error: (error as Error).message,
       });
+    }
+  }
+
+  async broadcastNewMessage(conversationId: string, message: any) {
+    this.server?.to(`conv:${conversationId}`).emit('message.new', message);
+    try {
+      const members = await this.chatService.getConversationMembers(conversationId);
+      for (const member of members) {
+        this.server?.to(`user:${member.id}`).emit('conversation.update', {
+          conversationId,
+          lastMessage: message,
+        });
+      }
+    } catch {
+      // ignore
     }
   }
 }

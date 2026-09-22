@@ -15,9 +15,16 @@ export class ChatService {
     private readonly aiService: AiService,
   ) {}
 
-  async getConversations(userId: string) {
+  async getConversations(userId: string, filter?: 'human' | 'assistant') {
+    const where: any = { userId };
+    if (filter === 'assistant') {
+      where.conversation = { type: 'assistant' };
+    } else {
+      where.conversation = { type: { not: 'assistant' } };
+    }
+
     const memberships = await this.prisma.conversationMember.findMany({
-      where: { userId },
+      where,
       include: {
         conversation: {
           include: {
@@ -446,24 +453,35 @@ export class ChatService {
     const aiUser = await this.aiService.getAiUser();
 
     if (!convId) {
-      // Find or create direct assistant conversation
-      const existing = await this.prisma.conversation.findFirst({
-        where: {
-          type: 'assistant',
-          members: { some: { userId } },
-        },
+      const title = dto.message.slice(0, 40).trim() || 'New Chat';
+      const created = await this.createConversation(userId, {
+        type: 'assistant',
+        title,
+        memberIds: [aiUser.id],
       });
+      convId = created.id;
 
-      if (existing) {
-        convId = existing.id;
-      } else {
-        const created = await this.createConversation(userId, {
-          type: 'assistant',
-          title: 'Kotha Assistant',
-          memberIds: [aiUser.id],
-        });
-        convId = created.id;
-      }
+      // Asynchronously generate a smart AI title like ChatGPT/Claude
+      const createdId = created.id;
+      const initialTitle = title;
+      this.aiService
+        .generateConversationTitle(dto.message, userId)
+        .then(async (smartTitle) => {
+          if (smartTitle) {
+            const current = await this.prisma.conversation.findUnique({
+              where: { id: createdId },
+              select: { title: true },
+            });
+            // Only update if not already manually fixed or changed
+            if (current && current.title === initialTitle) {
+              return this.prisma.conversation.update({
+                where: { id: createdId },
+                data: { title: smartTitle },
+              });
+            }
+          }
+        })
+        .catch(() => undefined);
     }
 
     // Include audio transcripts if audioIds are passed
@@ -507,5 +525,65 @@ export class ChatService {
 
   async assistantChat(userId: string, dto: AssistantChatDto) {
     return this.assistantChatStream(userId, dto, () => undefined);
+  }
+
+  async getConversationMembers(conversationId: string) {
+    const members = await this.prisma.conversationMember.findMany({
+      where: { conversationId },
+      include: {
+        user: {
+          select: { id: true, name: true, email: true, avatarKey: true, isAi: true },
+        },
+      },
+    });
+    return members.map((m) => m.user);
+  }
+
+  async deleteConversation(userId: string, conversationId: string) {
+    await this.ensureMember(userId, conversationId);
+    await this.prisma.conversation.delete({
+      where: { id: conversationId },
+    });
+    return { ok: true };
+  }
+
+  async renameConversation(
+    userId: string,
+    conversationId: string,
+    title: string,
+  ) {
+    await this.ensureMember(userId, conversationId);
+    return this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { title: title.trim() || 'New Chat' },
+    });
+  }
+
+  async suggestTitle(userId: string, conversationId: string) {
+    await this.ensureMember(userId, conversationId);
+    const conv = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { title: true },
+    });
+
+    // If a conversation's title is already fixed, do not re-enhance with AI
+    if (conv?.title && conv.title !== 'New Chat' && conv.title !== 'Untitled') {
+      return { title: conv.title };
+    }
+
+    const firstMsg = await this.prisma.message.findFirst({
+      where: { conversationId, sender: { isAi: false } },
+      orderBy: { createdAt: 'asc' },
+    });
+    const prompt = firstMsg?.body || 'General Chat';
+    const smartTitle = await this.aiService.generateConversationTitle(
+      prompt,
+      userId,
+    );
+    await this.prisma.conversation.update({
+      where: { id: conversationId },
+      data: { title: smartTitle },
+    });
+    return { title: smartTitle };
   }
 }

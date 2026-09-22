@@ -16,8 +16,10 @@ export class TimingInterceptor implements NestInterceptor {
 
     return next.handle().pipe(
       tap(() => {
-        const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
-        response.setHeader('X-Response-Time', `${durationMs.toFixed(1)}ms`);
+        if (!response.headersSent) {
+          const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
+          response.setHeader('X-Response-Time', `${durationMs.toFixed(1)}ms`);
+        }
       }),
     );
   }

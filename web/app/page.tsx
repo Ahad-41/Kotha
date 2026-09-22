@@ -35,7 +35,7 @@ export default function HomePage() {
   const secondaryLabel = user ? tc("navLive") : t("heroCtaSecondary");
 
   return (
-    <div className="dark min-h-screen bg-[#050303] px-4 py-6 text-on-surface selection:bg-primary-container selection:text-white md:px-8">
+    <div className="dark min-h-screen bg-[#050303] px-3 pt-3 pb-8 text-on-surface selection:bg-primary-container selection:text-white md:px-6">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-16">
         <AppHeader user={user} />
 

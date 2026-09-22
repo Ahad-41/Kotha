@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   ChatMessage,
@@ -7,26 +7,42 @@ import {
   LlmUsage,
 } from '../llm-provider.interface';
 
+export interface OpenAiCompatibleConfig {
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+  defaultModel: string;
+}
+
 @Injectable()
 export class OpenAiCompatibleProvider implements LlmProvider {
-  readonly name = 'openai_compatible';
-  private readonly logger = new Logger(OpenAiCompatibleProvider.name);
+  readonly name: string;
+  private readonly baseUrl: string;
+  private readonly apiKey: string;
+  private readonly defaultModel: string;
+  private readonly logger: Logger;
 
-  constructor(private readonly configService: ConfigService) {}
-
-  private get baseUrl(): string {
-    return (
-      this.configService.get<string>('OPENAI_COMPAT_BASE_URL') ||
-      'https://api.openai.com/v1'
-    ).replace(/\/+$/, '');
-  }
-
-  private get apiKey(): string {
-    return this.configService.get<string>('OPENAI_COMPAT_API_KEY') || '';
-  }
-
-  private get defaultModel(): string {
-    return this.configService.get<string>('LLM_MODEL') || 'gpt-4o-mini';
+  constructor(
+    @Optional() private readonly configService?: ConfigService,
+    @Optional() config?: OpenAiCompatibleConfig,
+  ) {
+    if (config) {
+      this.name = config.name;
+      this.baseUrl = config.baseUrl.replace(/\/+$/, '');
+      this.apiKey = config.apiKey;
+      this.defaultModel = config.defaultModel;
+    } else {
+      this.name = 'openai_compatible';
+      this.baseUrl = (
+        this.configService?.get<string>('OPENAI_COMPAT_BASE_URL') ||
+        'https://api.openai.com/v1'
+      ).replace(/\/+$/, '');
+      this.apiKey =
+        this.configService?.get<string>('OPENAI_COMPAT_API_KEY') || '';
+      this.defaultModel =
+        this.configService?.get<string>('LLM_MODEL') || 'gpt-4o-mini';
+    }
+    this.logger = new Logger(`OpenAiCompatibleProvider[${this.name}]`);
   }
 
   async *chat(
@@ -34,6 +50,8 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     options?: ChatOptions,
   ): AsyncIterable<string> {
     const url = `${this.baseUrl}/chat/completions`;
+    const modelToUse = options?.model || this.defaultModel;
+
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -41,7 +59,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         Authorization: `Bearer ${this.apiKey}`,
       },
       body: JSON.stringify({
-        model: options?.model || this.defaultModel,
+        model: modelToUse,
         messages,
         stream: true,
         temperature: options?.temperature ?? 0.7,
@@ -51,8 +69,10 @@ export class OpenAiCompatibleProvider implements LlmProvider {
 
     if (!response.ok || !response.body) {
       const err = await response.text();
-      this.logger.error(`OpenAI chat error (${response.status}): ${err}`);
-      throw new Error(`LLM chat failed with status ${response.status}`);
+      this.logger.error(`[${this.name}] chat error (${response.status}): ${err}`);
+      throw new Error(
+        `[${this.name}] LLM chat failed with status ${response.status}`,
+      );
     }
 
     const reader = response.body.getReader();
@@ -91,6 +111,8 @@ export class OpenAiCompatibleProvider implements LlmProvider {
     options?: ChatOptions,
   ): Promise<{ text: string; usage?: LlmUsage }> {
     const url = `${this.baseUrl}/chat/completions`;
+    const modelToUse = options?.model || this.defaultModel;
+
     const response = await fetch(url, {
       method: 'POST',
       headers: {
@@ -98,7 +120,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         Authorization: `Bearer ${this.apiKey}`,
       },
       body: JSON.stringify({
-        model: options?.model || this.defaultModel,
+        model: modelToUse,
         messages: [{ role: 'user', content: prompt }],
         stream: false,
         temperature: options?.temperature ?? 0.3,
@@ -108,8 +130,12 @@ export class OpenAiCompatibleProvider implements LlmProvider {
 
     if (!response.ok) {
       const err = await response.text();
-      this.logger.error(`OpenAI complete error (${response.status}): ${err}`);
-      throw new Error(`LLM complete failed with status ${response.status}`);
+      this.logger.error(
+        `[${this.name}] complete error (${response.status}): ${err}`,
+      );
+      throw new Error(
+        `[${this.name}] LLM complete failed with status ${response.status}`,
+      );
     }
 
     const data = await response.json();

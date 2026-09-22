@@ -78,6 +78,10 @@ export class HttpExceptionFilter implements ExceptionFilter {
       details = [];
     }
 
+    if (response.headersSent) {
+      return;
+    }
+
     response.status(status).json({
       error: { code, message, details },
     });

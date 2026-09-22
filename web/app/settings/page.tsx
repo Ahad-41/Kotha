@@ -3,14 +3,35 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import {
+  AlertTriangle,
+  Camera,
+  Check,
+  Cpu,
+  Globe,
+  Loader2,
+  Mail,
+  Monitor,
+  Moon,
+  Phone,
+  Shield,
+  Sun,
+  Trash2,
+  User as UserIcon,
+} from "lucide-react";
 import { AppHeader } from "@/components/app-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TerminalPanel } from "@/components/ui/terminal-panel";
 import { LOCALE_COOKIE, LOCALES, type Locale } from "@/i18n/config";
 import { useAuthBootstrap } from "@/hooks/use-auth-bootstrap";
 import { useTheme } from "@/hooks/use-theme";
@@ -18,7 +39,17 @@ import { api, ApiError } from "@/lib/api";
 import type { ThemePreference } from "@/lib/theme";
 import { useAuthStore } from "@/stores/auth-store";
 
-const THEME_OPTIONS: ThemePreference[] = ["light", "dark", "system"];
+type SettingsTab = "profile" | "preferences" | "ai" | "privacy" | "danger";
+
+const THEME_OPTIONS: Array<{
+  id: ThemePreference;
+  labelKey: "themeLight" | "themeDark" | "themeSystem";
+  icon: typeof Sun;
+}> = [
+  { id: "dark", labelKey: "themeDark", icon: Moon },
+  { id: "light", labelKey: "themeLight", icon: Sun },
+  { id: "system", labelKey: "themeSystem", icon: Monitor },
+];
 
 export default function SettingsPage() {
   const t = useTranslations("settings");
@@ -29,8 +60,14 @@ export default function SettingsPage() {
   const setUser = useAuthStore((state) => state.setUser);
   const { theme, setTheme } = useTheme();
 
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [phoneInput, setPhoneInput] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<SettingsTab>("profile");
+  const [message, setMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  const [nameInput, setNameInput] = useState<string>("");
+  const [phoneInput, setPhoneInput] = useState<string>("");
   const [avatarTimestamp, setAvatarTimestamp] = useState<number>(() => Date.now());
   const [avatarError, setAvatarError] = useState<boolean>(false);
 
@@ -40,6 +77,12 @@ export default function SettingsPage() {
     }
   }, [isLoading, accessToken, router]);
 
+  useEffect(() => {
+    if (user) {
+      setNameInput(user.name ?? "");
+      setPhoneInput(user.phone ?? "");
+    }
+  }, [user]);
 
   const modelsQuery = useQuery({
     queryKey: ["models", accessToken],
@@ -47,11 +90,28 @@ export default function SettingsPage() {
     enabled: Boolean(accessToken),
   });
 
+  const modelItems = useMemo(() => {
+    const map: Record<string, string> = {};
+    modelsQuery.data?.forEach((m) => {
+      map[m.id] = m.label;
+    });
+    return map;
+  }, [modelsQuery.data]);
+
+  const selectedModelId =
+    user?.defaultModelId ||
+    modelsQuery.data?.find((m) => m.isDefault)?.id ||
+    modelsQuery.data?.[0]?.id ||
+    "";
+  const selectedModel = modelsQuery.data?.find((m) => m.id === selectedModelId);
+
   const updateMutation = useMutation({
-    mutationFn: (data: Parameters<typeof api.updateMe>[1]) => api.updateMe(accessToken as string, data),
+    mutationFn: (data: Parameters<typeof api.updateMe>[1]) =>
+      api.updateMe(accessToken as string, data),
     onSuccess: (updated) => {
       setUser(updated);
       setMessage({ type: "success", text: t("saved") });
+      setTimeout(() => setMessage(null), 3000);
     },
     onError: (err) => {
       const text =
@@ -67,9 +127,7 @@ export default function SettingsPage() {
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteMe(accessToken as string),
     onSuccess: async () => {
-      await api.logout(accessToken as string).catch(() => {
-        // best-effort: the account (and its refresh tokens) is already gone
-      });
+      await api.logout(accessToken as string).catch(() => undefined);
       clearAuth();
       router.replace("/login");
     },
@@ -82,12 +140,11 @@ export default function SettingsPage() {
       setAvatarTimestamp(Date.now());
       setAvatarError(false);
       setMessage({ type: "success", text: t("saved") });
+      setTimeout(() => setMessage(null), 3000);
     },
     onError: (err) => {
       const text =
-        err instanceof ApiError
-          ? err.message
-          : t("avatarUploadError");
+        err instanceof ApiError ? err.message : t("avatarUploadError");
       setMessage({ type: "error", text });
     },
   });
@@ -108,8 +165,17 @@ export default function SettingsPage() {
     e.target.value = "";
   }
 
-  function handleSavePhone() {
-    updateMutation.mutate({ phone: (phoneInput ?? user?.phone ?? "").trim() });
+  function handleSaveProfile() {
+    const updates: { name?: string; phone?: string } = {};
+    if (nameInput.trim() !== (user?.name ?? "")) {
+      updates.name = nameInput.trim();
+    }
+    if (phoneInput.trim() !== (user?.phone ?? "")) {
+      updates.phone = phoneInput.trim();
+    }
+    if (Object.keys(updates).length > 0) {
+      updateMutation.mutate(updates);
+    }
   }
 
   function handlePrivacyChange(messagePermission: "everyone" | "nobody") {
@@ -130,195 +196,534 @@ export default function SettingsPage() {
     );
   }
 
+  const isProfileChanged =
+    nameInput.trim() !== (user.name ?? "") ||
+    phoneInput.trim() !== (user.phone ?? "");
+
+  const tabs = [
+    { id: "profile" as SettingsTab, label: t("profile"), icon: UserIcon },
+    { id: "preferences" as SettingsTab, label: t("theme"), icon: Globe },
+    { id: "ai" as SettingsTab, label: t("defaultModel"), icon: Cpu },
+    { id: "privacy" as SettingsTab, label: t("privacy"), icon: Shield },
+    { id: "danger" as SettingsTab, label: t("dangerZone"), icon: AlertTriangle },
+  ];
+
   return (
-    <div className="dark min-h-screen bg-[#050303] px-4 py-6 text-on-surface selection:bg-primary-container selection:text-white md:px-8">
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-8">
+    <div className="dark min-h-screen bg-[#050303] px-3 pt-3 pb-8 text-on-surface selection:bg-primary-container selection:text-white md:px-6">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <AppHeader user={user} />
 
-        <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
+          {/* Page Title & Status */}
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-white">
+                {t("title")}
+              </h1>
+              <p className="text-xs text-zinc-400 sm:text-sm">
+                {t("subtitle")}
+              </p>
+            </div>
 
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-bold">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
-      </div>
-
-      <TerminalPanel
-        path={`settings/${user.email}`}
-        statusLabel={updateMutation.isPending ? "SAVING" : "ACCOUNT"}
-        statusTone={updateMutation.isPending ? "active" : "idle"}
-      >
-        <div className="space-y-6 p-5">
-          {message && (
-            <Alert variant={message.type === "error" ? "destructive" : "default"}>
-              <AlertDescription>{message.text}</AlertDescription>
-            </Alert>
-          )}
-
-          <div className="space-y-2">
-            <Label>{t("profile")}</Label>
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-xl font-semibold text-primary">
-                {user.avatarUrl && !avatarError ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={avatarTimestamp}
-                    src={`${api.avatarUrl(user.id)}?t=${avatarTimestamp}`}
-                    alt={user.name}
-                    onError={() => setAvatarError(true)}
-                    className="h-full w-full object-cover"
-                  />
+            {/* Notification Banner */}
+            {message && (
+              <div
+                className={`flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-medium animate-in fade-in slide-in-from-top-2 duration-200 ${
+                  message.type === "success"
+                    ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                    : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+                }`}
+              >
+                {message.type === "success" ? (
+                  <Check className="w-3.5 h-3.5" />
                 ) : (
-                  user.name.charAt(0).toUpperCase()
+                  <AlertTriangle className="w-3.5 h-3.5" />
                 )}
+                <span>{message.text}</span>
               </div>
-              <div>
-                <input
-                  id="avatar-upload"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="hidden"
-                  onChange={handleAvatarChange}
-                />
-                <Button
-                  size="sm"
-                  variant="outline"
-                  type="button"
-                  disabled={avatarMutation.isPending}
-                  onClick={() => document.getElementById("avatar-upload")?.click()}
-                >
-                  {t("changeAvatar")}
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label>{t("email")}</Label>
-            <p className="text-sm text-muted-foreground">{user.email}</p>
-          </div>
-
-          <div className="space-y-2">
-            <Label>{t("phone")}</Label>
-            <div className="flex gap-2">
-              <input
-                type="tel"
-                value={phoneInput ?? user.phone ?? ""}
-                onChange={(e) => setPhoneInput(e.target.value)}
-                placeholder={t("phonePlaceholder")}
-                className="flex-1 rounded-md border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary sm:max-w-xs"
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                type="button"
-                disabled={
-                  updateMutation.isPending ||
-                  (phoneInput ?? user.phone ?? "").trim() === (user.phone ?? "")
-                }
-                onClick={handleSavePhone}
-              >
-                {t("phoneSave")}
-              </Button>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label>{t("language")}</Label>
-            <Select value={user.language} onValueChange={(value) => handleLanguageChange(value as Locale)}>
-              <SelectTrigger className="w-full sm:w-48">
-                <SelectValue>{(value: Locale) => (value === "bn" ? "বাংলা" : "English")}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {LOCALES.map((code) => (
-                  <SelectItem key={code} value={code}>
-                    {code === "bn" ? "বাংলা" : "English"}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label>{t("theme")}</Label>
-            <div className="flex gap-2">
-              {THEME_OPTIONS.map((option) => (
-                <Button
-                  key={option}
-                  type="button"
-                  variant={theme === option ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setTheme(option)}
-                >
-                  {t(`theme${option.charAt(0).toUpperCase()}${option.slice(1)}` as "themeLight" | "themeDark" | "themeSystem")}
-                </Button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label>{t("privacy")}</Label>
-            <p className="text-xs text-muted-foreground">{t("privacyDescription")}</p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant={user.messagePermission === "everyone" ? "default" : "outline"}
-                size="sm"
-                onClick={() => handlePrivacyChange("everyone")}
-              >
-                {t("privacyEveryone")}
-              </Button>
-              <Button
-                type="button"
-                variant={user.messagePermission === "nobody" ? "default" : "outline"}
-                size="sm"
-                onClick={() => handlePrivacyChange("nobody")}
-              >
-                {t("privacyNobody")}
-              </Button>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label>{t("defaultModel")}</Label>
-            {modelsQuery.isLoading ? (
-              <Skeleton className="h-9 w-full sm:w-64" />
-            ) : modelsQuery.isError ? (
-              <Alert variant="destructive">
-                <AlertDescription className="flex items-center justify-between gap-3">
-                  <span>{tc("loadError")}</span>
-                  <Button variant="outline" size="sm" onClick={() => modelsQuery.refetch()}>
-                    {tc("retry")}
-                  </Button>
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <Select value={user.defaultModelId ?? undefined} onValueChange={handleModelChange}>
-                <SelectTrigger className="w-full sm:w-64">
-                  <SelectValue placeholder={t("chooseModel")}>
-                    {(value: string | null) =>
-                      modelsQuery.data?.find((model) => model.id === value)?.label ?? t("chooseModel")
-                    }
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {modelsQuery.data?.map((model) => (
-                    <SelectItem key={model.id} value={model.id}>
-                      {model.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
             )}
           </div>
 
-          <div className="space-y-2 border-t pt-4">
-            <Label className="text-destructive">{t("dangerZone")}</Label>
-            <Button variant="destructive" onClick={handleDeleteAccount}>
-              {t("deleteAccount")}
-            </Button>
+          {/* Main Settings Canvas */}
+          <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+            {/* Left Settings Sidebar */}
+            <aside className="w-full shrink-0 lg:w-60">
+              <nav
+                aria-label="Settings Categories"
+                className="flex overflow-x-auto gap-1.5 p-1 rounded-2xl border border-white/[0.08] bg-[#0c0808]/90 backdrop-blur-xl lg:flex-col lg:p-2"
+              >
+                {tabs.map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+                  const isDanger = tab.id === "danger";
+
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all shrink-0 text-left ${
+                        isActive
+                          ? isDanger
+                            ? "bg-rose-500/15 text-rose-300 font-semibold border border-rose-500/20"
+                            : "bg-white/[0.12] text-white font-semibold shadow-sm border border-white/[0.1]"
+                          : isDanger
+                          ? "text-rose-400/80 hover:bg-rose-500/10 hover:text-rose-300"
+                          : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+                      }`}
+                    >
+                      <Icon
+                        className={`w-4 h-4 ${
+                          isActive
+                            ? isDanger
+                              ? "text-rose-400"
+                              : "text-primary"
+                            : isDanger
+                            ? "text-rose-400/80"
+                            : "text-zinc-400"
+                        }`}
+                      />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+            </aside>
+
+            {/* Right Settings Content Panel */}
+            <div className="flex-1 min-w-0">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#0c0808]/90 backdrop-blur-xl p-6 sm:p-8 shadow-2xl space-y-6">
+                {/* 1. Profile & Account */}
+                {activeTab === "profile" && (
+                  <div className="space-y-6 animate-in fade-in duration-150">
+                    <div className="border-b border-white/[0.06] pb-4">
+                      <h2 className="text-base font-semibold text-white">
+                        {t("profile")}
+                      </h2>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Manage your public profile identity and contact information.
+                      </p>
+                    </div>
+
+                    {/* Avatar Upload */}
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+                      <div className="relative group w-20 h-20 shrink-0">
+                        <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-primary/20 text-2xl font-bold text-white ring-2 ring-white/[0.1] group-hover:ring-primary/50 transition-all">
+                          {user.avatarUrl && !avatarError ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              key={avatarTimestamp}
+                              src={`${api.avatarUrl(user.id)}?t=${avatarTimestamp}`}
+                              alt={user.name}
+                              onError={() => setAvatarError(true)}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            user.name.charAt(0).toUpperCase()
+                          )}
+                        </div>
+
+                        {/* Hover Overlay */}
+                        <label
+                          htmlFor="avatar-upload"
+                          className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer text-white text-[10px] font-medium backdrop-blur-[2px]"
+                        >
+                          <Camera className="w-5 h-5 mb-0.5" />
+                          <span>Change</span>
+                        </label>
+
+                        <input
+                          id="avatar-upload"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="hidden"
+                          onChange={handleAvatarChange}
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <h3 className="text-sm font-semibold text-white">
+                          {t("avatar")}
+                        </h3>
+                        <p className="text-xs text-zinc-400 max-w-md">
+                          PNG, JPEG, or WebP up to 5MB. Click the avatar or button to upload.
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          type="button"
+                          disabled={avatarMutation.isPending}
+                          onClick={() =>
+                            document.getElementById("avatar-upload")?.click()
+                          }
+                          className="h-8 text-xs font-medium rounded-xl border-white/[0.1] bg-white/[0.04] hover:bg-white/[0.08]"
+                        >
+                          {avatarMutation.isPending ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
+                          ) : (
+                            <Camera className="w-3.5 h-3.5 mr-1.5 text-zinc-400" />
+                          )}
+                          <span>{t("changeAvatar")}</span>
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-5 pt-2 sm:grid-cols-2">
+                      {/* Name */}
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium text-zinc-300">
+                          Full Name
+                        </Label>
+                        <input
+                          type="text"
+                          value={nameInput}
+                          onChange={(e) => setNameInput(e.target.value)}
+                          placeholder="Your Name"
+                          className="w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary/50 transition-all"
+                        />
+                      </div>
+
+                      {/* Phone */}
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium text-zinc-300">
+                          {t("phone")}
+                        </Label>
+                        <div className="relative">
+                          <input
+                            type="tel"
+                            value={phoneInput}
+                            onChange={(e) => setPhoneInput(e.target.value)}
+                            placeholder={t("phonePlaceholder")}
+                            className="w-full rounded-xl border border-white/[0.1] bg-white/[0.03] pl-9 pr-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary/50 transition-all"
+                          />
+                          <Phone className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Email (Read-only) */}
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium text-zinc-300">
+                        {t("email")}
+                      </Label>
+                      <div className="relative max-w-md">
+                        <input
+                          type="email"
+                          readOnly
+                          value={user.email}
+                          className="w-full rounded-xl border border-white/[0.06] bg-white/[0.02] pl-9 pr-24 py-2.5 text-sm text-zinc-300 cursor-not-allowed"
+                        />
+                        <Mail className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
+                        <span className="absolute right-3 top-2.5 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                          Primary
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-500">
+                        Email is bound to your account credentials.
+                      </p>
+                    </div>
+
+                    {/* Save Button for Profile Changes */}
+                    {isProfileChanged && (
+                      <div className="pt-3 border-t border-white/[0.06] flex items-center justify-end">
+                        <Button
+                          onClick={handleSaveProfile}
+                          disabled={updateMutation.isPending}
+                          className="gap-2 rounded-xl bg-primary text-white hover:bg-primary/90 text-xs font-semibold h-9 px-4 shadow-lg shadow-primary/20"
+                        >
+                          {updateMutation.isPending ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Check className="w-3.5 h-3.5" />
+                          )}
+                          <span>Save Changes</span>
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 2. Preferences & Theme */}
+                {activeTab === "preferences" && (
+                  <div className="space-y-6 animate-in fade-in duration-150">
+                    <div className="border-b border-white/[0.06] pb-4">
+                      <h2 className="text-base font-semibold text-white">
+                        Preferences
+                      </h2>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Customize language and interface appearance.
+                      </p>
+                    </div>
+
+                    {/* Language Selection */}
+                    <div className="space-y-2.5">
+                      <Label className="text-xs font-medium text-zinc-300">
+                        {t("language")}
+                      </Label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
+                        {LOCALES.map((code) => {
+                          const isSelected = user.language === code;
+                          const title = code === "bn" ? "বাংলা (Bangla)" : "English (US)";
+
+                          return (
+                            <button
+                              key={code}
+                              type="button"
+                              onClick={() => handleLanguageChange(code)}
+                              className={`flex items-center justify-between p-3 rounded-xl border text-xs font-medium transition-all ${
+                                isSelected
+                                  ? "border-primary/50 bg-primary/10 text-white font-semibold ring-1 ring-primary/40"
+                                  : "border-white/[0.08] bg-white/[0.02] text-zinc-400 hover:text-white hover:bg-white/[0.05]"
+                              }`}
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <Globe className={`w-4 h-4 ${isSelected ? "text-primary" : "text-zinc-500"}`} />
+                                <span>{title}</span>
+                              </div>
+                              {isSelected && <Check className="w-4 h-4 text-primary" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Theme Mode */}
+                    <div className="space-y-2.5 pt-2">
+                      <Label className="text-xs font-medium text-zinc-300">
+                        {t("theme")}
+                      </Label>
+                      <div className="grid grid-cols-3 gap-3 max-w-md">
+                        {THEME_OPTIONS.map((item) => {
+                          const Icon = item.icon;
+                          const isSelected = theme === item.id;
+
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() => setTheme(item.id)}
+                              className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-medium transition-all gap-2 ${
+                                isSelected
+                                  ? "border-primary/50 bg-primary/10 text-white font-semibold ring-1 ring-primary/40 shadow-sm"
+                                  : "border-white/[0.08] bg-white/[0.02] text-zinc-400 hover:text-white hover:bg-white/[0.05]"
+                              }`}
+                            >
+                              <Icon className={`w-5 h-5 ${isSelected ? "text-primary" : "text-zinc-500"}`} />
+                              <span>{t(item.labelKey)}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 3. Speech AI Model */}
+                {activeTab === "ai" && (
+                  <div className="space-y-6 animate-in fade-in duration-150">
+                    <div className="border-b border-white/[0.06] pb-4">
+                      <h2 className="text-base font-semibold text-white">
+                        Speech AI Engine
+                      </h2>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Select default neural network model for voice denoising and enhancement.
+                      </p>
+                    </div>
+
+                    <div className="space-y-3 max-w-lg">
+                      <Label className="text-xs font-medium text-zinc-300">
+                        {t("defaultModel")}
+                      </Label>
+
+                      {modelsQuery.isLoading ? (
+                        <Skeleton className="h-11 w-full rounded-xl bg-white/[0.05]" />
+                      ) : modelsQuery.isError ? (
+                        <Alert variant="destructive">
+                          <AlertDescription className="flex items-center justify-between gap-3 text-xs">
+                            <span>{tc("loadError")}</span>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => modelsQuery.refetch()}
+                              className="h-7 text-xs"
+                            >
+                              {tc("retry")}
+                            </Button>
+                          </AlertDescription>
+                        </Alert>
+                      ) : (
+                        <div className="space-y-3">
+                          <Select
+                            items={modelItems}
+                            value={selectedModelId}
+                            onValueChange={(val) => {
+                              if (val) handleModelChange(val);
+                            }}
+                          >
+                            <SelectTrigger className="w-full h-11 rounded-xl border border-white/[0.1] bg-black/40 px-3.5 text-xs text-white hover:border-white/20 focus:border-primary">
+                              <SelectValue placeholder={t("chooseModel")} />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl border border-white/[0.1] bg-[#141113] text-white shadow-2xl">
+                              {modelsQuery.data?.map((m) => (
+                                <SelectItem key={m.id} value={m.id} className="py-2.5 px-3 text-xs cursor-pointer focus:bg-white/[0.08]">
+                                  <div className="flex items-center justify-between w-full gap-4">
+                                    <span className="font-semibold text-white">{m.label}</span>
+                                    <div className="flex items-center gap-2">
+                                      {m.isDefault && (
+                                        <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-primary/20 text-primary font-semibold">
+                                          Default
+                                        </span>
+                                      )}
+                                      {m.avgRtf !== null && (
+                                        <span className="text-[10px] text-zinc-400 font-mono">
+                                          {Number(m.avgRtf).toFixed(2)}x RTF
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+
+                          {selectedModel && (
+                            <div className="flex items-center justify-between p-3 rounded-xl border border-white/[0.06] bg-white/[0.02] text-xs">
+                              <div className="flex items-center gap-2">
+                                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                                <span className="text-zinc-300 font-medium">{selectedModel.label}</span>
+                                {selectedModel.isDefault && (
+                                  <span className="text-[10px] text-zinc-500 font-mono">(System Recommended)</span>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-3 text-zinc-400 font-mono text-[11px]">
+                                {selectedModel.avgRtf !== null && (
+                                  <span>RTF: {Number(selectedModel.avgRtf).toFixed(3)}</span>
+                                )}
+                                <span>•</span>
+                                <span className="text-primary font-sans font-medium">
+                                  {selectedModel.supportsStreaming ? "Real-time streaming" : "Batch only"}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <p className="text-xs text-zinc-400 leading-relaxed">
+                        This model will be pre-selected when starting a new enhancement job in Studio or starting a live real-time microphone stream.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* 4. Privacy & Safety */}
+                {activeTab === "privacy" && (
+                  <div className="space-y-6 animate-in fade-in duration-150">
+                    <div className="border-b border-white/[0.06] pb-4">
+                      <h2 className="text-base font-semibold text-white">
+                        {t("privacy")}
+                      </h2>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        {t("privacyDescription")}
+                      </p>
+                    </div>
+
+                    <div className="space-y-3 max-w-lg">
+                      <div className="grid grid-cols-1 gap-3">
+                        <button
+                          type="button"
+                          onClick={() => handlePrivacyChange("everyone")}
+                          className={`flex items-start justify-between p-4 rounded-xl border text-left transition-all ${
+                            user.messagePermission === "everyone"
+                              ? "border-primary/50 bg-primary/10 text-white ring-1 ring-primary/40"
+                              : "border-white/[0.08] bg-white/[0.02] text-zinc-400 hover:text-white hover:bg-white/[0.05]"
+                          }`}
+                        >
+                          <div className="space-y-1">
+                            <span className="text-xs font-semibold text-white block">
+                              {t("privacyEveryone")}
+                            </span>
+                            <span className="text-[11px] text-zinc-400 block">
+                              Anyone on Kotha can find you and start a conversation with you.
+                            </span>
+                          </div>
+                          {user.messagePermission === "everyone" && (
+                            <Check className="w-4 h-4 text-primary shrink-0 ml-3" />
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handlePrivacyChange("nobody")}
+                          className={`flex items-start justify-between p-4 rounded-xl border text-left transition-all ${
+                            user.messagePermission === "nobody"
+                              ? "border-primary/50 bg-primary/10 text-white ring-1 ring-primary/40"
+                              : "border-white/[0.08] bg-white/[0.02] text-zinc-400 hover:text-white hover:bg-white/[0.05]"
+                          }`}
+                        >
+                          <div className="space-y-1">
+                            <span className="text-xs font-semibold text-white block">
+                              {t("privacyNobody")}
+                            </span>
+                            <span className="text-[11px] text-zinc-400 block">
+                              Nobody new can initiate chats with you. Existing chats remain active.
+                            </span>
+                          </div>
+                          {user.messagePermission === "nobody" && (
+                            <Check className="w-4 h-4 text-primary shrink-0 ml-3" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 5. Danger Zone */}
+                {activeTab === "danger" && (
+                  <div className="space-y-6 animate-in fade-in duration-150">
+                    <div className="border-b border-rose-500/20 pb-4">
+                      <h2 className="text-base font-semibold text-rose-400">
+                        {t("dangerZone")}
+                      </h2>
+                      <p className="text-xs text-rose-400/80 mt-0.5">
+                        Irreversible actions that affect your entire account data.
+                      </p>
+                    </div>
+
+                    <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.05] p-5 space-y-4">
+                      <div className="flex items-start gap-3">
+                        <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                        <div className="space-y-1">
+                          <h3 className="text-xs font-bold text-rose-300">
+                            {t("deleteAccount")}
+                          </h3>
+                          <p className="text-xs text-rose-300/80 leading-relaxed">
+                            {t("deleteConfirmBody")}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="pt-2">
+                        <Button
+                          variant="destructive"
+                          onClick={handleDeleteAccount}
+                          disabled={deleteMutation.isPending}
+                          className="gap-2 rounded-xl text-xs font-semibold h-9 px-4 bg-rose-600 hover:bg-rose-700 shadow-lg shadow-rose-900/30"
+                        >
+                          {deleteMutation.isPending ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Trash2 className="w-3.5 h-3.5" />
+                          )}
+                          <span>{t("deleteAccount")}</span>
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-      </TerminalPanel>
         </main>
       </div>
     </div>

@@ -290,8 +290,30 @@ export const api = {
     request<QualityReportResponse>(`/audio/${id}/quality`, { accessToken }),
 
   // Phase 6: Chat & Assistant
-  getConversations: (accessToken: string) =>
-    request<ConversationItem[]>("/conversations", { accessToken }),
+  getConversations: (accessToken: string, filter?: "assistant" | "human") => {
+    const qs = filter ? `?filter=${encodeURIComponent(filter)}` : "";
+    return request<ConversationItem[]>(`/conversations${qs}`, { accessToken });
+  },
+
+  deleteConversation: (accessToken: string, conversationId: string) =>
+    request<{ success: boolean }>(`/conversations/${conversationId}`, {
+      method: "DELETE",
+      accessToken,
+    }),
+
+  renameConversation: (accessToken: string, conversationId: string, title: string) =>
+    request<ConversationItem>(`/conversations/${conversationId}`, {
+      method: "PATCH",
+      accessToken,
+      headers: jsonHeaders,
+      body: JSON.stringify({ title }),
+    }),
+
+  suggestTitle: (accessToken: string, conversationId: string) =>
+    request<{ title: string }>(`/conversations/${conversationId}/suggest-title`, {
+      method: "POST",
+      accessToken,
+    }),
 
   createConversation: (
     accessToken: string,

@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
+  Patch,
   Post,
   Query,
   Res,
@@ -15,6 +17,7 @@ import { Response } from 'express';
 import { AiService } from '../ai/ai.service';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { RequestUser } from '../common/types/request-user.type';
+import { ChatGateway } from './chat.gateway';
 import { ChatService } from './chat.service';
 import { AssistantChatDto } from './dto/assistant-chat.dto';
 import { CreateConversationDto } from './dto/create-conversation.dto';
@@ -29,11 +32,40 @@ export class ChatController {
   constructor(
     private readonly chatService: ChatService,
     private readonly aiService: AiService,
+    private readonly chatGateway: ChatGateway,
   ) {}
 
   @Get('conversations')
-  getConversations(@CurrentUser() user: RequestUser) {
-    return this.chatService.getConversations(user.id);
+  getConversations(
+    @CurrentUser() user: RequestUser,
+    @Query('filter') filter?: 'human' | 'assistant',
+  ) {
+    return this.chatService.getConversations(user.id, filter);
+  }
+
+  @Delete('conversations/:id')
+  deleteConversation(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+  ) {
+    return this.chatService.deleteConversation(user.id, id);
+  }
+
+  @Patch('conversations/:id')
+  renameConversation(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+    @Body('title') title: string,
+  ) {
+    return this.chatService.renameConversation(user.id, id, title);
+  }
+
+  @Post('conversations/:id/suggest-title')
+  suggestTitle(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+  ) {
+    return this.chatService.suggestTitle(user.id, id);
   }
 
   @Post('conversations')
@@ -60,12 +92,14 @@ export class ChatController {
   }
 
   @Post('conversations/:id/messages')
-  createMessage(
+  async createMessage(
     @CurrentUser() user: RequestUser,
     @Param('id') id: string,
     @Body() dto: SendMessageDto,
   ) {
-    return this.chatService.createMessage(user.id, id, dto);
+    const message = await this.chatService.createMessage(user.id, id, dto);
+    await this.chatGateway.broadcastNewMessage(id, message);
+    return message;
   }
 
   @Post('conversations/:id/read')

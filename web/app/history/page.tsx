@@ -4,16 +4,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AppHeader } from "@/components/app-header";
+import { StudioNavbar } from "@/components/studio-navbar";
 import { JobStatusBadge } from "@/components/job-status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TerminalPanel } from "@/components/ui/terminal-panel";
 import { useAuthBootstrap } from "@/hooks/use-auth-bootstrap";
 import { api, type JobItem } from "@/lib/api";
 
@@ -59,11 +58,25 @@ export default function HistoryPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["audio-list"] }),
   });
 
-  function handleDelete(id: string) {
+  function handleDelete(id: string, e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
     if (window.confirm(t("deleteConfirmBody"))) {
       deleteMutation.mutate(id);
     }
   }
+
+  const statusItems = useMemo(
+    () => ({
+      [ALL_STATUSES]: t("statusAll"),
+      queued: tc("status.queued"),
+      processing: tc("status.processing"),
+      done: tc("status.done"),
+      failed: tc("status.failed"),
+      canceled: tc("status.canceled"),
+    }),
+    [t, tc],
+  );
 
   if (isLoading || !accessToken) {
     return (
@@ -78,136 +91,181 @@ export default function HistoryPage() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <div className="dark min-h-screen bg-[#050303] px-4 py-6 text-on-surface selection:bg-primary-container selection:text-white md:px-8">
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-8">
+    <div className="dark min-h-screen bg-[#050303] px-3 pt-3 pb-8 text-on-surface selection:bg-primary-container selection:text-white md:px-6">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <AppHeader user={user} />
+        <StudioNavbar />
 
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6">
-
-      <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-bold">{t("title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("subtitle")}</p>
-      </div>
-
-      <TerminalPanel path="history/recordings.log" statusLabel={`${total} RECORDS`} statusTone="idle">
-        <div className="flex flex-col gap-3 border-b border-border p-5 sm:flex-row">
-          <Input
-            placeholder={t("searchPlaceholder")}
-            value={qInput}
-            onChange={(event) => setQInput(event.target.value)}
-          />
-          <Select
-            value={status ?? ALL_STATUSES}
-            onValueChange={(value) => {
-              setStatus(value === ALL_STATUSES ? undefined : (value as JobItem["status"]));
-              setPage(1);
-            }}
-          >
-            <SelectTrigger className="w-full sm:w-48">
-              <SelectValue>
-                {(value: string) => (value === ALL_STATUSES ? t("statusAll") : tc(`status.${value}`))}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ALL_STATUSES}>{t("statusAll")}</SelectItem>
-              {STATUS_OPTIONS.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {tc(`status.${s}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {listQuery.isLoading ? (
-          <div className="space-y-3 p-5">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full" />
-            ))}
+        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
+          {/* Header */}
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">{t("title")}</h1>
+              <p className="text-xs sm:text-sm text-zinc-400">{t("subtitle")}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center rounded-full bg-white/[0.04] px-3 py-1 text-xs font-mono text-zinc-400 border border-white/[0.08]">
+                {total} {total === 1 ? "record" : "records"}
+              </span>
+            </div>
           </div>
-        ) : listQuery.isError ? (
-          <div className="p-5">
-            <Alert variant="destructive">
-              <AlertDescription className="flex items-center justify-between gap-3">
-                <span>{tc("loadError")}</span>
-                <Button variant="outline" size="sm" onClick={() => listQuery.refetch()}>
-                  {tc("retry")}
-                </Button>
-              </AlertDescription>
-            </Alert>
-          </div>
-        ) : items.length === 0 ? (
-          <EmptyState
-            title={t("empty")}
-            action={
-              <Link href="/studio" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                {t("goToStudio")}
-              </Link>
-            }
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="border-b border-border font-mono text-xs tracking-wider text-muted-foreground uppercase">
-                  <th className="px-5 py-3 font-normal">{t("titleColumn")}</th>
-                  <th className="px-5 py-3 font-normal">{t("statusColumn")}</th>
-                  <th className="px-5 py-3 font-normal">{t("rtfColumn")}</th>
-                  <th className="px-5 py-3 font-normal">{t("uploadedAt")}</th>
-                  <th className="px-5 py-3 font-normal" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {items.map((item) => (
-                  <tr key={item.id} className="transition-colors hover:bg-muted/40">
-                    <td className="px-5 py-3">
-                      <Link href={`/history/${item.id}`} className="block min-w-0">
-                        <p className="truncate font-medium">{item.title || t("untitled")}</p>
-                        <p className="font-mono text-xs text-muted-foreground">
-                          {item.durationSec !== null ? `${item.durationSec.toFixed(1)}s` : "--"}
-                        </p>
-                      </Link>
-                    </td>
-                    <td className="px-5 py-3">
-                      {item.latestJob ? <JobStatusBadge status={item.latestJob.status} /> : "--"}
-                    </td>
-                    <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
-                      {item.latestJob?.rtf !== null && item.latestJob?.rtf !== undefined
-                        ? item.latestJob.rtf.toFixed(3)
-                        : "--"}
-                    </td>
-                    <td className="px-5 py-3 font-mono text-xs text-muted-foreground">
-                      {new Date(item.createdAt).toLocaleString()}
-                    </td>
-                    <td className="px-5 py-3 text-right">
-                      <Button variant="ghost" size="sm" onClick={() => handleDelete(item.id)}>
-                        {t("deleteButton")}
-                      </Button>
-                    </td>
-                  </tr>
+
+          {/* Minimalist History Container */}
+          <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c0808]/90 backdrop-blur-xl shadow-2xl">
+            {/* Top Filter Bar */}
+            <div className="flex flex-col gap-3 border-b border-white/[0.06] p-4 bg-white/[0.02] sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative flex-1 max-w-sm">
+                <input
+                  type="text"
+                  placeholder={t("searchPlaceholder")}
+                  value={qInput}
+                  onChange={(event) => setQInput(event.target.value)}
+                  className="w-full h-9 rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-primary focus:outline-none"
+                />
+                {qInput && (
+                  <button
+                    onClick={() => setQInput("")}
+                    className="absolute right-2.5 top-2.5 text-xs text-zinc-500 hover:text-white"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+
+              <div className="w-full sm:w-44">
+                <Select
+                  items={statusItems}
+                  value={status ?? ALL_STATUSES}
+                  onValueChange={(value) => {
+                    setStatus(value === ALL_STATUSES ? undefined : (value as JobItem["status"]));
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-full h-9 rounded-xl border-white/10 bg-black/40 text-xs text-white">
+                    <SelectValue placeholder={t("statusAll")} />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-white/10 bg-[#141010] text-xs">
+                    <SelectItem value={ALL_STATUSES} className="text-xs">
+                      {t("statusAll")}
+                    </SelectItem>
+                    {STATUS_OPTIONS.map((s) => (
+                      <SelectItem key={s} value={s} className="text-xs">
+                        {tc(`status.${s}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* List Content */}
+            {listQuery.isLoading ? (
+              <div className="space-y-3 p-5">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-16 w-full rounded-xl bg-white/[0.04]" />
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+              </div>
+            ) : listQuery.isError ? (
+              <div className="p-5">
+                <Alert variant="destructive">
+                  <AlertDescription className="flex items-center justify-between gap-3 text-xs">
+                    <span>{tc("loadError")}</span>
+                    <Button variant="outline" size="sm" onClick={() => listQuery.refetch()}>
+                      {tc("retry")}
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              </div>
+            ) : items.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-16 text-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.04] text-2xl mb-3 border border-white/[0.08]">
+                  🎵
+                </div>
+                <p className="text-sm font-semibold text-white">{t("empty")}</p>
+                <p className="text-xs text-zinc-400 mt-1 mb-4">No audio files matching current filter.</p>
+                <Link href="/studio" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  {t("goToStudio")} →
+                </Link>
+              </div>
+            ) : (
+              <div className="divide-y divide-white/[0.06]">
+                {items.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/history/${item.id}`}
+                    className="group flex items-center justify-between p-4 hover:bg-white/[0.03] transition-colors"
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.04] group-hover:bg-primary/20 text-zinc-300 group-hover:text-primary transition-colors text-base border border-white/[0.06]">
+                        🎧
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-xs sm:text-sm font-semibold text-white group-hover:text-primary transition-colors">
+                            {item.title || t("untitled")}
+                          </p>
+                          {item.durationSec !== null && (
+                            <span className="shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-400">
+                              {item.durationSec.toFixed(1)}s
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-zinc-400 mt-0.5 flex items-center gap-2">
+                          <span>{new Date(item.createdAt).toLocaleDateString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                          {item.latestJob?.rtf !== null && item.latestJob?.rtf !== undefined && (
+                            <>
+                              <span>•</span>
+                              <span className="font-mono text-zinc-400">RTF {item.latestJob.rtf.toFixed(2)}x</span>
+                            </>
+                          )}
+                        </p>
+                      </div>
+                    </div>
 
-        {items.length > 0 && (
-          <div className="flex items-center justify-between border-t border-border p-5">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-              {t("prevPage")}
-            </Button>
-            <p className="font-mono text-xs text-muted-foreground">{t("pageInfo", { page, totalPages })}</p>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              {t("nextPage")}
-            </Button>
+                    <div className="flex items-center gap-3 shrink-0 ml-4">
+                      {item.latestJob && <JobStatusBadge status={item.latestJob.status} />}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => handleDelete(item.id, e)}
+                        className="h-8 w-8 p-0 text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
+                        title={t("deleteButton")}
+                      >
+                        ✕
+                      </Button>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+
+            {/* Pagination */}
+            {items.length > 0 && (
+              <div className="flex items-center justify-between border-t border-white/[0.06] p-4 bg-white/[0.02]">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => p - 1)}
+                  className="h-8 rounded-xl border-white/10 text-xs"
+                >
+                  {t("prevPage")}
+                </Button>
+                <p className="font-mono text-xs text-zinc-400">
+                  {t("pageInfo", { page, totalPages })}
+                </p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="h-8 rounded-xl border-white/10 text-xs"
+                >
+                  {t("nextPage")}
+                </Button>
+              </div>
+            )}
           </div>
-        )}
-      </TerminalPanel>
         </main>
       </div>
     </div>
