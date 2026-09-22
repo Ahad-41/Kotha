@@ -23,7 +23,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   server!: Server;
 
   private readonly logger = new Logger(ChatGateway.name);
-  private readonly messageRates = new Map<string, { count: number; resetAt: number }>();
+  private readonly messageRates = new Map<
+    string,
+    { count: number; resetAt: number }
+  >();
 
   constructor(
     private readonly jwtService: JwtService,
@@ -119,7 +122,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
     // Rate limiting: max 10 messages per 5 seconds per socket
     const now = Date.now();
-    const rate = this.messageRates.get(client.id) ?? { count: 0, resetAt: now + 5000 };
+    const rate = this.messageRates.get(client.id) ?? {
+      count: 0,
+      resetAt: now + 5000,
+    };
     if (now > rate.resetAt) {
       rate.count = 1;
       rate.resetAt = now + 5000;
@@ -128,7 +134,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       if (rate.count > 10) {
         client.emit('message.error', {
           conversationId: data.conversationId,
-          error: 'Rate limit exceeded: Please wait a moment before sending more messages',
+          error:
+            'Rate limit exceeded: Please wait a moment before sending more messages',
         });
         return;
       }
