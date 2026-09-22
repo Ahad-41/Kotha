@@ -20,6 +20,7 @@ import { JobsModule } from './jobs/jobs.module';
 import { LiveModule } from './live/live.module';
 import { MlServiceModule } from './ml-service/ml-service.module';
 import { ModelsModule } from './models/models.module';
+import { ConnectionsModule } from './connections/connections.module';
 import { StorageModule } from './storage/storage.module';
 import { UsersModule } from './users/users.module';
 
@@ -73,6 +74,7 @@ import { UsersModule } from './users/users.module';
     AiModule,
     ChatModule,
     LiveModule,
+    ConnectionsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

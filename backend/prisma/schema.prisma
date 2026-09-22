@@ -21,6 +21,14 @@ enum MessagePermission {
   @@map("message_permission")
 }
 
+enum ConnectionStatus {
+  pending
+  accepted
+  rejected
+
+  @@map("connection_status")
+}
+
 enum AudioSource {
   upload
   record
@@ -91,6 +99,8 @@ model User {
   sentMessages         Message[]            @relation("SentMessages")
   aiUsages             AiUsage[]
   liveSessions         LiveSession[]
+  sentConnections     Connection[]         @relation("SentConnections")
+  receivedConnections Connection[]         @relation("ReceivedConnections")
 
   @@map("users")
 }
@@ -295,4 +305,21 @@ model LiveSession {
 
   @@index([userId, startedAt(sort: Desc)])
   @@map("live_sessions")
+}
+
+model Connection {
+  id          String           @id @default(uuid()) @db.Uuid
+  requesterId String           @map("requester_id") @db.Uuid
+  receiverId  String           @map("receiver_id") @db.Uuid
+  status      ConnectionStatus @default(pending)
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  requester User @relation("SentConnections", fields: [requesterId], references: [id], onDelete: Cascade)
+  receiver  User @relation("ReceivedConnections", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, receiverId])
+  @@index([requesterId, status])
+  @@index([receiverId, status])
+  @@map("connections")
 }

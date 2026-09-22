@@ -9,6 +9,7 @@ import { LocaleSwitcher } from "@/components/locale-switcher";
 import { api, type AuthUser } from "@/lib/api";
 import { useAuthStore } from "@/stores/auth-store";
 import { KothaLogo } from "@/components/ui/kotha-logo";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 interface AppHeaderProps {
   user?: AuthUser | null;
@@ -25,6 +26,8 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
   const currentUser = propUser !== undefined ? propUser : storeUser;
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isStudioMenuOpen, setIsStudioMenuOpen] = useState(false);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const studioMenuRef = useRef<HTMLDivElement>(null);
 
@@ -131,8 +134,10 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
           onMouseEnter={() => setIsStudioMenuOpen(true)}
           onMouseLeave={() => setIsStudioMenuOpen(false)}
         >
-          <Link
-            href={currentStudioHref}
+          <button
+            type="button"
+            onClick={() => setIsStudioMenuOpen((prev) => !prev)}
+            aria-expanded={isStudioMenuOpen}
             className={`flex items-center gap-1.5 border-b-2 pb-0.5 font-label-md text-label-md transition-colors ${
               isStudioActive
                 ? "border-primary-container text-white font-semibold"
@@ -145,12 +150,12 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
                 isStudioMenuOpen ? "rotate-180 text-white" : ""
               }`}
             />
-          </Link>
+          </button>
 
           {/* Studio Dropdown */}
           {isStudioMenuOpen && (
-            <div className="absolute left-0 top-full pt-2 z-50 min-w-[220px] animate-in fade-in-0 zoom-in-95 duration-100">
-              <div className="overflow-hidden rounded-xl border border-[#333333] bg-[#141113] p-1.5 shadow-2xl backdrop-blur-md space-y-0.5">
+            <div className="absolute left-0 top-full pt-1.5 z-50 min-w-[240px] animate-in fade-in-0 zoom-in-95 duration-100">
+              <div className="overflow-hidden rounded-xl border border-white/10 bg-[#141113] p-1.5 shadow-2xl backdrop-blur-xl space-y-0.5">
                 <Link
                   href="/studio"
                   onClick={() => setIsStudioMenuOpen(false)}
@@ -274,7 +279,7 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
             {isProfileOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-full mt-2 z-50 min-w-[220px] overflow-hidden rounded-xl border border-[#333333] bg-[#141113] p-1.5 shadow-2xl backdrop-blur-md animate-in fade-in-0 zoom-in-95 duration-100"
+                className="absolute right-0 top-full mt-2 z-50 min-w-[220px] overflow-hidden rounded-xl border border-white/10 bg-[#141113] p-1.5 shadow-2xl backdrop-blur-xl animate-in fade-in-0 zoom-in-95 duration-100"
               >
                 {/* User Info Header */}
                 <div className="flex items-center gap-3 border-b border-[#262626] px-3 py-2.5">
@@ -330,7 +335,7 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
                     type="button"
                     onClick={() => {
                       setIsProfileOpen(false);
-                      handleLogout();
+                      setIsLogoutModalOpen(true);
                     }}
                     className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-label-md text-red-400 transition-colors hover:bg-red-500/10 hover:text-red-300"
                   >
@@ -359,6 +364,29 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
           </div>
         )}
       </div>
+
+      {/* Logout Confirmation Modal */}
+      <ConfirmModal
+        isOpen={isLogoutModalOpen}
+        onClose={() => !isLoggingOut && setIsLogoutModalOpen(false)}
+        onConfirm={async () => {
+          setIsLoggingOut(true);
+          await handleLogout();
+          setIsLoggingOut(false);
+          setIsLogoutModalOpen(false);
+        }}
+        title={t("logoutConfirmTitle")}
+        description={t("logoutConfirmDesc")}
+        confirmText={t("logout")}
+        cancelText={t("cancel")}
+        variant="danger"
+        isLoading={isLoggingOut}
+        icon={
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-400 border border-rose-500/20 shadow-lg shadow-rose-500/5">
+            <LogOut className="h-6 w-6" />
+          </div>
+        }
+      />
     </header>
   );
 }

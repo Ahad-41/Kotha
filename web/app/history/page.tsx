@@ -10,6 +10,7 @@ import { StudioNavbar } from "@/components/studio-navbar";
 import { JobStatusBadge } from "@/components/job-status-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,6 +29,7 @@ export default function HistoryPage() {
   const queryClient = useQueryClient();
 
   const [page, setPage] = useState(1);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [qInput, setQInput] = useState("");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<JobItem["status"] | undefined>(undefined);
@@ -49,7 +51,13 @@ export default function HistoryPage() {
 
   const listQuery = useQuery({
     queryKey: ["audio-list", accessToken, page, q, status],
-    queryFn: () => api.listAudio(accessToken as string, { page, limit: PAGE_SIZE, q: q || undefined, status }),
+    queryFn: () =>
+      api.listAudio(accessToken as string, {
+        page,
+        limit: PAGE_SIZE,
+        q: q || undefined,
+        status,
+      }),
     enabled: Boolean(accessToken),
   });
 
@@ -61,9 +69,7 @@ export default function HistoryPage() {
   function handleDelete(id: string, e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    if (window.confirm(t("deleteConfirmBody"))) {
-      deleteMutation.mutate(id);
-    }
+    setDeleteTargetId(id);
   }
 
   const statusItems = useMemo(
@@ -268,6 +274,23 @@ export default function HistoryPage() {
           </div>
         </main>
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(deleteTargetId)}
+        onClose={() => setDeleteTargetId(null)}
+        onConfirm={() => {
+          if (deleteTargetId) {
+            deleteMutation.mutate(deleteTargetId);
+            setDeleteTargetId(null);
+          }
+        }}
+        title="Delete Audio?"
+        description={t("deleteConfirmBody")}
+        confirmText={tc("delete")}
+        cancelText={tc("cancel")}
+        variant="danger"
+        isLoading={deleteMutation.isPending}
+      />
     </div>
   );
 }

@@ -23,6 +23,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   server!: Server;
 
   private readonly logger = new Logger(ChatGateway.name);
+  private readonly messageRates = new Map<string, { count: number; resetAt: number }>();
 
   constructor(
     private readonly jwtService: JwtService,
@@ -48,6 +49,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   handleDisconnect(client: Socket): void {
+    this.messageRates.delete(client.id);
     this.logger.debug(`Socket ${client.id} disconnected`);
   }
 
@@ -78,6 +80,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = client.data.userId as string;
     if (!userId || !data.conversationId) return;
 
+    const now = Date.now();
+    if (client.data.lastTypingAt && now - client.data.lastTypingAt < 250) {
+      return; // prevent spamming typing broadcasts
+    }
+    client.data.lastTypingAt = now;
+
     client.to(`conv:${data.conversationId}`).emit('typing', {
       conversationId: data.conversationId,
       userId,
@@ -99,6 +107,33 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   ) {
     const userId = client.data.userId as string;
     if (!userId || !data.conversationId) return;
+
+    // Guard against oversized payload flooding
+    if (data.body && typeof data.body === 'string' && data.body.length > 5000) {
+      client.emit('message.error', {
+        conversationId: data.conversationId,
+        error: 'Message body cannot exceed 5000 characters',
+      });
+      return;
+    }
+
+    // Rate limiting: max 10 messages per 5 seconds per socket
+    const now = Date.now();
+    const rate = this.messageRates.get(client.id) ?? { count: 0, resetAt: now + 5000 };
+    if (now > rate.resetAt) {
+      rate.count = 1;
+      rate.resetAt = now + 5000;
+    } else {
+      rate.count++;
+      if (rate.count > 10) {
+        client.emit('message.error', {
+          conversationId: data.conversationId,
+          error: 'Rate limit exceeded: Please wait a moment before sending more messages',
+        });
+        return;
+      }
+    }
+    this.messageRates.set(client.id, rate);
 
     try {
       const message = await this.chatService.createMessage(
@@ -189,5 +224,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     } catch {
       // ignore
     }
+  }
+
+  emitToUser(userId: string, event: string, payload: unknown) {
+    this.server?.to(`user:${userId}`).emit(event, payload);
   }
 }

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { AppHeader } from "@/components/app-header";
 import { FormattedText } from "@/components/formatted-text";
 import { Button } from "@/components/ui/button";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useAuthBootstrap } from "@/hooks/use-auth-bootstrap";
 import { api, ConversationItem, MessageItem } from "@/lib/api";
 
@@ -22,6 +23,7 @@ export default function AssistantPage() {
   const { accessToken, user, isLoading } = useAuthBootstrap();
 
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
+  const [deleteConfirmSessionId, setDeleteConfirmSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessageView[]>([]);
   const [inputText, setInputText] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
@@ -443,9 +445,7 @@ export default function AssistantPage() {
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (confirm("Delete this conversation?")) {
-                            deleteSessionMutation.mutate(session.id);
-                          }
+                          setDeleteConfirmSessionId(session.id);
                         }}
                         className="rounded p-1 text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
                         title="Delete chat"
@@ -624,6 +624,23 @@ export default function AssistantPage() {
           </main>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(deleteConfirmSessionId)}
+        onClose={() => setDeleteConfirmSessionId(null)}
+        onConfirm={() => {
+          if (deleteConfirmSessionId) {
+            deleteSessionMutation.mutate(deleteConfirmSessionId);
+            setDeleteConfirmSessionId(null);
+          }
+        }}
+        title="Delete Conversation?"
+        description="Are you sure you want to delete this AI assistant conversation? All messages in this session will be permanently deleted."
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="danger"
+        isLoading={deleteSessionMutation.isPending}
+      />
     </div>
   );
 }

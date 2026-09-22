@@ -360,6 +360,44 @@ export const api = {
       accessToken,
     }),
 
+  sendConnectionRequest: (accessToken: string, receiverId: string) =>
+    request<{ id: string; status: string }>("/connections/request", {
+      method: "POST",
+      accessToken,
+      headers: jsonHeaders,
+      body: JSON.stringify({ receiverId }),
+    }),
+
+  getConnectionRequests: (accessToken: string) =>
+    request<ConnectionRequestsResponse>("/connections/requests", { accessToken }),
+
+  acceptConnectionRequest: (accessToken: string, id: string) =>
+    request<{ id: string; status: string }>(`/connections/requests/${id}/accept`, {
+      method: "POST",
+      accessToken,
+    }),
+
+  rejectConnectionRequest: (accessToken: string, id: string) =>
+    request<{ success: boolean }>(`/connections/requests/${id}/reject`, {
+      method: "POST",
+      accessToken,
+    }),
+
+  cancelConnectionRequest: (accessToken: string, id: string) =>
+    request<{ success: boolean }>(`/connections/requests/${id}`, {
+      method: "DELETE",
+      accessToken,
+    }),
+
+  getFriends: (accessToken: string) =>
+    request<FriendItem[]>("/connections", { accessToken }),
+
+  removeFriend: (accessToken: string, friendId: string) =>
+    request<{ success: boolean }>(`/connections/${friendId}`, {
+      method: "DELETE",
+      accessToken,
+    }),
+
   optimizeMessage: (accessToken: string, text: string) =>
     request<{ text: string }>("/chat/ai/optimize-message", {
       method: "POST",
@@ -507,13 +545,45 @@ export interface QualityReportResponse {
   noiseType: string;
 }
 
+export type ConnectionStatus = "none" | "pending_sent" | "pending_received" | "connected";
+
 export interface UserSearchResult {
   id: string;
   name: string;
   email: string;
   avatarKey: string | null;
+  avatarUrl?: string | null;
   isAi: boolean;
   canMessage: boolean;
+  connectionStatus?: ConnectionStatus;
+  connectionRequestId?: string | null;
+}
+
+export interface ConnectionRequestItem {
+  id: string;
+  createdAt: string;
+  user: {
+    id: string;
+    name: string;
+    email: string;
+    avatarUrl: string | null;
+    isAi?: boolean;
+  };
+}
+
+export interface ConnectionRequestsResponse {
+  incoming: ConnectionRequestItem[];
+  outgoing: ConnectionRequestItem[];
+}
+
+export interface FriendItem {
+  id: string;
+  name: string;
+  email: string;
+  avatarUrl: string | null;
+  isAi: boolean;
+  connectedAt: string;
+  conversationId: string | null;
 }
 
 export interface ConversationItem {

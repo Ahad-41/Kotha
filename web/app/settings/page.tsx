@@ -23,6 +23,7 @@ import {
 import { AppHeader } from "@/components/app-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -70,6 +71,7 @@ export default function SettingsPage() {
   const [phoneInput, setPhoneInput] = useState<string>("");
   const [avatarTimestamp, setAvatarTimestamp] = useState<number>(() => Date.now());
   const [avatarError, setAvatarError] = useState<boolean>(false);
+  const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] = useState(false);
 
   useEffect(() => {
     if (!isLoading && !accessToken) {
@@ -183,9 +185,7 @@ export default function SettingsPage() {
   }
 
   function handleDeleteAccount() {
-    if (window.confirm(t("deleteConfirmBody"))) {
-      deleteMutation.mutate();
-    }
+    setIsDeleteAccountModalOpen(true);
   }
 
   if (isLoading || !accessToken || !user) {
@@ -726,6 +726,25 @@ export default function SettingsPage() {
           </div>
         </main>
       </div>
+
+      <ConfirmModal
+        isOpen={isDeleteAccountModalOpen}
+        onClose={() => !deleteMutation.isPending && setIsDeleteAccountModalOpen(false)}
+        onConfirm={() => {
+          deleteMutation.mutate();
+        }}
+        title={t("deleteAccount")}
+        description={t("deleteConfirmBody")}
+        confirmText={t("deleteAccount")}
+        cancelText={tc("cancel")}
+        variant="danger"
+        isLoading={deleteMutation.isPending}
+        icon={
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-400 border border-rose-500/20 shadow-lg shadow-rose-500/5">
+            <Trash2 className="h-6 w-6" />
+          </div>
+        }
+      />
     </div>
   );
 }

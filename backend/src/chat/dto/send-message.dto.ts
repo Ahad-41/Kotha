@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class SendMessageDto {
   @ApiProperty({ enum: ['text', 'voice'], default: 'text' })
@@ -9,6 +9,7 @@ export class SendMessageDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @MaxLength(5000, { message: 'Message text cannot exceed 5000 characters' })
   body?: string;
 
   @ApiPropertyOptional()

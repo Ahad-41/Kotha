@@ -37,6 +37,8 @@ interface UseCallOptions {
   roomId: string;
   /** Streaming-capable model id used for the FR-LIVE-5 enhanced-audio pipe. */
   modelId: string | undefined;
+  /** Whether to capture local video stream. Defaults to true. */
+  video?: boolean;
   /** Enhanced audio arriving from the other participant — this is what gets
    * played back, not the (video-only) WebRTC connection's audio. */
   onEnhancedAudioFrame: (frame: ArrayBuffer) => void;
@@ -50,7 +52,7 @@ interface UseCallOptions {
  * (backend/src/live/live.gateway.ts). Video goes peer-to-peer over WebRTC;
  * audio the user actually hears is the server-enhanced stream, so the local
  * media only ever captures video (PROJECT.md §2.6.2). */
-export function useCall({ accessToken, roomId, modelId, onEnhancedAudioFrame }: UseCallOptions) {
+export function useCall({ accessToken, roomId, modelId, video = true, onEnhancedAudioFrame }: UseCallOptions) {
   const socketRef = useRef<Socket | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
@@ -61,17 +63,29 @@ export function useCall({ accessToken, roomId, modelId, onEnhancedAudioFrame }: 
   const [stats, setStats] = useState<CallStats | null>(null);
   const [warning, setWarning] = useState<CallWarning | null>(null);
   const [endedReason, setEndedReason] = useState<string | null>(null);
+  const [isVideoMuted, setIsVideoMuted] = useState(false);
 
   const onEnhancedAudioFrameRef = useRef(onEnhancedAudioFrame);
   useEffect(() => {
     onEnhancedAudioFrameRef.current = onEnhancedAudioFrame;
   }, [onEnhancedAudioFrame]);
 
+  const toggleVideo = useCallback(() => {
+    setIsVideoMuted((prev) => {
+      const next = !prev;
+      localStreamRef.current?.getVideoTracks().forEach((track) => {
+        track.enabled = !next;
+      });
+      return next;
+    });
+  }, []);
+
   const cleanupMedia = useCallback(() => {
     pcRef.current?.close();
     pcRef.current = null;
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
     localStreamRef.current = null;
+    setIsVideoMuted(false);
     setLocalStream(null);
     setRemoteStream(null);
   }, []);
@@ -82,7 +96,14 @@ export function useCall({ accessToken, roomId, modelId, onEnhancedAudioFrame }: 
     setEndedReason(null);
     setWarning(null);
 
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    let stream: MediaStream | null = null;
+    if (video) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      } catch {
+        // Fallback to audio-only if camera access fails or is unavailable
+      }
+    }
     localStreamRef.current = stream;
     setLocalStream(stream);
 
@@ -206,5 +227,17 @@ export function useCall({ accessToken, roomId, modelId, onEnhancedAudioFrame }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cleanup only, on unmount
   }, []);
 
-  return { status, localStream, remoteStream, stats, warning, endedReason, join, sendFrame, leave };
+  return {
+    status,
+    localStream,
+    remoteStream,
+    stats,
+    warning,
+    endedReason,
+    isVideoMuted,
+    toggleVideo,
+    join,
+    sendFrame,
+    leave,
+  };
 }

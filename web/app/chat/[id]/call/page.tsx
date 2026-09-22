@@ -9,6 +9,7 @@ import { AppHeader } from "@/components/app-header";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { useAuthBootstrap } from "@/hooks/use-auth-bootstrap";
 import { useCall } from "@/hooks/use-call";
 import { useLiveAudio } from "@/hooks/use-live-audio";
@@ -23,6 +24,7 @@ export default function CallPage() {
   const { accessToken, user, isLoading } = useAuthBootstrap();
 
   const [error, setError] = useState<string | null>(null);
+  const [isLeaveModalOpen, setIsLeaveModalOpen] = useState(false);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
 
@@ -182,19 +184,27 @@ export default function CallPage() {
                 className="h-full w-full object-contain"
               />
               {!call.remoteStream && (
-                <div className="absolute inset-0 flex items-center justify-center text-sm text-white/70">
-                  {call.status === "idle" || call.status === "ended"
-                    ? null
-                    : call.status === "connecting"
-                      ? t("statusConnecting")
-                      : call.status === "waiting"
-                        ? t("statusWaiting")
-                        : t("statusNegotiating")}
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-b from-black/80 to-[#0c0808]">
+                  <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/20 text-primary font-bold text-2xl border border-primary/30 shadow-xl shadow-primary/10 animate-pulse">
+                    {peer?.name?.charAt(0).toUpperCase() ?? "📞"}
+                  </div>
+                  <p className="text-sm font-semibold text-white">{peer?.name ?? "Call"}</p>
+                  <p className="text-xs text-zinc-400">
+                    {call.status === "idle" || call.status === "ended"
+                      ? null
+                      : call.status === "connecting"
+                        ? t("statusConnecting")
+                        : call.status === "waiting"
+                          ? t("statusWaiting")
+                          : call.status === "negotiating"
+                            ? t("statusNegotiating")
+                            : "Connected (Audio Active)"}
+                  </p>
                 </div>
               )}
 
-              {call.localStream && (
-                <div className="absolute bottom-3 right-3 h-28 w-20 overflow-hidden rounded-md border border-white/30 bg-black shadow-lg sm:h-36 sm:w-24">
+              {call.localStream && !call.isVideoMuted && (
+                <div className="absolute bottom-3 right-3 h-28 w-20 overflow-hidden rounded-xl border border-white/20 bg-black shadow-2xl sm:h-36 sm:w-24">
                   <video
                     ref={localVideoRef}
                     autoPlay
@@ -202,36 +212,97 @@ export default function CallPage() {
                     muted
                     className="h-full w-full object-cover"
                   />
-                  <span className="absolute bottom-0.5 left-1 text-[9px] text-white/80">{t("you")}</span>
+                  <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 py-0.5 text-[9px] text-white/80">
+                    {t("you")}
+                  </span>
                 </div>
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 border-t p-3">
+            <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] p-3 bg-black/40">
               <div className="text-xs text-muted-foreground">
                 {call.status === "active" && t("statusActive")}
                 {call.status === "ended" && (reasonLabel ?? t("statusEnded"))}
                 {call.stats && call.status === "active" && (
-                  <span className="ml-2">
+                  <span className="ml-2 font-mono text-[11px] text-emerald-400">
                     {t("latency")}: {call.stats.latencyMs.toFixed(0)} ms
                   </span>
                 )}
               </div>
-              {isConnected ? (
-                <Button variant="destructive" onClick={handleLeave}>
-                  {t("leave")}
-                </Button>
-              ) : (
-                <Button onClick={handleJoin} disabled={!modelId}>
-                  {call.status === "ended" ? t("joinAnother") : t("join")}
-                </Button>
-              )}
+
+              <div className="flex items-center gap-2">
+                {isConnected && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={liveAudio.toggleMute}
+                      className={`h-8 px-2.5 rounded-xl border-white/10 text-xs ${
+                        liveAudio.isMuted
+                          ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                          : "bg-white/[0.06] text-white hover:bg-white/10"
+                      }`}
+                      title={liveAudio.isMuted ? "Unmute Microphone" : "Mute Microphone"}
+                    >
+                      {liveAudio.isMuted ? "🔇 Unmute" : "🎙️ Mute"}
+                    </Button>
+
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={call.toggleVideo}
+                      className={`h-8 px-2.5 rounded-xl border-white/10 text-xs ${
+                        call.isVideoMuted
+                          ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                          : "bg-white/[0.06] text-white hover:bg-white/10"
+                      }`}
+                      title={call.isVideoMuted ? "Turn On Camera" : "Turn Off Camera"}
+                    >
+                      {call.isVideoMuted ? "📹 Cam On" : "📹 Cam Off"}
+                    </Button>
+                  </>
+                )}
+
+                {isConnected ? (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => setIsLeaveModalOpen(true)}
+                    className="h-8 px-3.5 rounded-xl text-xs font-semibold"
+                  >
+                    🔴 {t("leave")}
+                  </Button>
+                ) : (
+                  <Button onClick={handleJoin} disabled={!modelId} className="h-8 px-3.5 rounded-xl text-xs font-semibold">
+                    {call.status === "ended" ? t("joinAnother") : t("join")}
+                  </Button>
+                )}
+              </div>
             </div>
           </CardContent>
         </Card>
       </div>
         </main>
       </div>
+
+      <ConfirmModal
+        isOpen={isLeaveModalOpen}
+        onClose={() => setIsLeaveModalOpen(false)}
+        onConfirm={async () => {
+          setIsLeaveModalOpen(false);
+          await handleLeave();
+        }}
+        title="Leave Call?"
+        description="Are you sure you want to leave this call and disconnect?"
+        confirmText="Leave Call"
+        cancelText="Stay"
+        variant="danger"
+        icon={
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-400 border border-rose-500/20 shadow-lg shadow-rose-500/5">
+            <span className="text-xl">📞</span>
+          </div>
+        }
+      />
     </div>
   );
 }

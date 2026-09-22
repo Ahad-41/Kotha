@@ -31,6 +31,14 @@ describe('ChatService', () => {
         findMany: jest.fn(),
         findUnique: jest.fn(),
       },
+      connection: {
+        findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn().mockResolvedValue(null),
+        create: jest.fn(),
+        update: jest.fn(),
+        delete: jest.fn(),
+        count: jest.fn().mockResolvedValue(0),
+      },
     };
 
     aiService = {
@@ -63,12 +71,16 @@ describe('ChatService', () => {
           messagePermission: 'everyone',
         },
       ]);
+      prisma.connection.findMany.mockResolvedValue([
+        { id: 'c1', requesterId: 'u1', receiverId: 'u2', status: 'accepted' },
+      ]);
 
       const results = await service.searchUsers('u1', 'ali');
 
       expect(results).toHaveLength(1);
       expect(results[0].name).toBe('Alice');
       expect(results[0].canMessage).toBe(true);
+      expect(results[0].connectionStatus).toBe('connected');
       expect(results[0]).not.toHaveProperty('messagePermission');
     });
 
@@ -90,7 +102,7 @@ describe('ChatService', () => {
       );
     });
 
-    it('marks a restricted user as not messagable when no conversation exists yet', async () => {
+    it('marks an unconnected user as not messagable when no conversation exists yet', async () => {
       prisma.user.findMany.mockResolvedValue([
         {
           id: 'u3',
@@ -98,14 +110,16 @@ describe('ChatService', () => {
           email: 'bob@example.com',
           avatarKey: null,
           isAi: false,
-          messagePermission: 'nobody',
+          messagePermission: 'everyone',
         },
       ]);
+      prisma.connection.findMany.mockResolvedValue([]);
       prisma.conversation.findFirst.mockResolvedValue(null);
 
       const results = await service.searchUsers('u1', 'bob');
 
       expect(results[0].canMessage).toBe(false);
+      expect(results[0].connectionStatus).toBe('none');
     });
 
     it('marks a restricted user as messagable when a conversation already exists', async () => {
@@ -116,7 +130,7 @@ describe('ChatService', () => {
           email: 'bob@example.com',
           avatarKey: null,
           isAi: false,
-          messagePermission: 'nobody',
+          messagePermission: 'everyone',
         },
       ]);
       prisma.conversation.findFirst.mockResolvedValue({ id: 'conv-existing' });
@@ -128,10 +142,15 @@ describe('ChatService', () => {
   });
 
   describe('createConversation', () => {
-    it('creates a direct conversation when the recipient allows everyone', async () => {
+    it('creates a direct conversation when users are connected', async () => {
       prisma.conversation.findFirst.mockResolvedValue(null);
       prisma.user.findUnique.mockResolvedValue({
         messagePermission: 'everyone',
+        isAi: false,
+      });
+      prisma.connection.findFirst.mockResolvedValue({
+        id: 'conn-1',
+        status: 'accepted',
       });
       prisma.conversation.create.mockResolvedValue({
         id: 'conv-1',
@@ -149,9 +168,13 @@ describe('ChatService', () => {
       expect(conv.members).toHaveLength(2);
     });
 
-    it('rejects a brand-new direct contact when the recipient is restricted', async () => {
+    it('rejects a brand-new direct contact when users are not connected', async () => {
       prisma.conversation.findFirst.mockResolvedValue(null);
-      prisma.user.findUnique.mockResolvedValue({ messagePermission: 'nobody' });
+      prisma.user.findUnique.mockResolvedValue({
+        messagePermission: 'everyone',
+        isAi: false,
+      });
+      prisma.connection.findFirst.mockResolvedValue(null);
 
       await expect(
         service.createConversation('u1', { type: 'direct', memberIds: ['u2'] }),

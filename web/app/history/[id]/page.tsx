@@ -13,6 +13,7 @@ import { QualityCard } from "@/components/audio/quality-card";
 import { TranscriptViewer } from "@/components/audio/transcript-viewer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAuthBootstrap } from "@/hooks/use-auth-bootstrap";
@@ -47,6 +48,7 @@ export default function HistoryDetailPage() {
   );
 
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
   const deleteMutation = useMutation({
     mutationFn: () => api.deleteAudio(accessToken as string, id),
@@ -58,10 +60,7 @@ export default function HistoryDetailPage() {
   });
 
   function handleDelete() {
-    if (window.confirm(t("deleteConfirmBody"))) {
-      setDeleteError(null);
-      deleteMutation.mutate();
-    }
+    setIsDeleteModalOpen(true);
   }
 
   if (isLoading || !accessToken) {
@@ -134,6 +133,22 @@ export default function HistoryDetailPage() {
 
         </main>
       </div>
+
+      <ConfirmModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => setIsDeleteModalOpen(false)}
+        onConfirm={() => {
+          setDeleteError(null);
+          deleteMutation.mutate();
+          setIsDeleteModalOpen(false);
+        }}
+        title="Delete Audio?"
+        description={t("deleteConfirmBody")}
+        confirmText={tc("delete")}
+        cancelText={tc("cancel")}
+        variant="danger"
+        isLoading={deleteMutation.isPending}
+      />
     </div>
   );
 }

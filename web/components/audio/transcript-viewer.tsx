@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { api, type TranscriptResponse, type TranscriptSegment } from "@/lib/api";
 
 interface TranscriptViewerProps {
@@ -83,17 +84,22 @@ export function TranscriptViewer({ audioId, accessToken }: TranscriptViewerProps
             <CardTitle className="text-sm font-semibold">Speech-to-Text Transcription</CardTitle>
             {!transcript && (
               <div className="flex items-center gap-2">
-                <select
-                  aria-label="Transcription language"
+                <Select
                   value={selectedLanguage}
-                  onChange={(e) => setSelectedLanguage(e.target.value)}
-                  className="h-8 rounded-md border bg-background px-2 text-xs"
+                  onValueChange={(val) => {
+                    if (val) setSelectedLanguage(val);
+                  }}
                   disabled={transcribeMutation.isPending || isTranscribing}
                 >
-                  <option value="auto">Auto Detect</option>
-                  <option value="bn">Bangla (বাংলা)</option>
-                  <option value="en">English</option>
-                </select>
+                  <SelectTrigger className="h-8 w-36 rounded-xl border-white/10 bg-black/40 text-xs text-white">
+                    <SelectValue placeholder="Auto Detect" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl border-white/10 bg-[#141010] text-xs">
+                    <SelectItem value="auto" className="text-xs">Auto Detect</SelectItem>
+                    <SelectItem value="bn" className="text-xs">Bangla (বাংলা)</SelectItem>
+                    <SelectItem value="en" className="text-xs">English</SelectItem>
+                  </SelectContent>
+                </Select>
                 <Button
                   size="sm"
                   onClick={() => transcribeMutation.mutate()}

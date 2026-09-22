@@ -128,12 +128,32 @@ export class ChatService {
         };
       }
 
-      // No conversation yet: a brand-new direct contact via search is subject
-      // to the other user's message permission (FR-CHAT-8, ADR-024).
+      // For direct conversations between human users, they must be connected friends.
       const other = await this.prisma.user.findUnique({
         where: { id: otherId },
-        select: { messagePermission: true },
+        select: { messagePermission: true, isAi: true },
       });
+
+      if (!other?.isAi) {
+        const isConnected = await this.prisma.connection.findFirst({
+          where: {
+            OR: [
+              { requesterId: userId, receiverId: otherId },
+              { requesterId: otherId, receiverId: userId },
+            ],
+            status: 'accepted',
+          },
+        });
+
+        if (!isConnected) {
+          throw new ForbiddenException({
+            code: 'CONNECTION_REQUIRED',
+            message:
+              'You can only message users you are connected with. Please send a connection request first.',
+          });
+        }
+      }
+
       if (other?.messagePermission === 'nobody') {
         throw new ForbiddenException({
           code: 'RECIPIENT_RESTRICTED',
@@ -243,6 +263,40 @@ export class ChatService {
   ) {
     await this.ensureMember(userId, conversationId);
 
+    const conv = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      include: {
+        members: {
+          include: {
+            user: {
+              select: { id: true, isAi: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (conv?.type === 'direct') {
+      const otherMember = conv.members.find((m) => m.userId !== userId);
+      if (otherMember && !otherMember.user.isAi) {
+        const isConnected = await this.prisma.connection.findFirst({
+          where: {
+            OR: [
+              { requesterId: userId, receiverId: otherMember.userId },
+              { requesterId: otherMember.userId, receiverId: userId },
+            ],
+            status: 'accepted',
+          },
+        });
+        if (!isConnected) {
+          throw new ForbiddenException({
+            code: 'NOT_CONNECTED',
+            message: 'You can only message users you are connected with',
+          });
+        }
+      }
+    }
+
     const message = await this.prisma.message.create({
       data: {
         conversationId,
@@ -339,14 +393,67 @@ export class ChatService {
       take: 20,
     });
 
+    const userIds = users.map((u) => u.id);
+    const connections = await this.prisma.connection.findMany({
+      where: {
+        OR: [
+          { requesterId: currentUserId, receiverId: { in: userIds } },
+          { requesterId: { in: userIds }, receiverId: currentUserId },
+        ],
+      },
+    });
+
+    const connectionMap = new Map<
+      string,
+      {
+        status: 'none' | 'pending_sent' | 'pending_received' | 'connected';
+        requestId: string | null;
+      }
+    >();
+
+    for (const conn of connections) {
+      const otherId =
+        conn.requesterId === currentUserId ? conn.receiverId : conn.requesterId;
+      if (conn.status === 'accepted') {
+        connectionMap.set(otherId, {
+          status: 'connected',
+          requestId: conn.id,
+        });
+      } else if (conn.status === 'pending') {
+        if (conn.requesterId === currentUserId) {
+          connectionMap.set(otherId, {
+            status: 'pending_sent',
+            requestId: conn.id,
+          });
+        } else {
+          connectionMap.set(otherId, {
+            status: 'pending_received',
+            requestId: conn.id,
+          });
+        }
+      }
+    }
+
     return Promise.all(
       users.map(async ({ messagePermission, ...user }) => {
+        const connInfo = connectionMap.get(user.id) || {
+          status: 'none',
+          requestId: null,
+        };
+        const isConnected = connInfo.status === 'connected';
+        const hasExistingConv = Boolean(
+          await this.findExistingDirectConversation(currentUserId, user.id),
+        );
         const canMessage =
-          messagePermission === 'everyone' ||
-          Boolean(
-            await this.findExistingDirectConversation(currentUserId, user.id),
-          );
-        return { ...user, canMessage };
+          user.isAi ||
+          ((isConnected || hasExistingConv) && messagePermission !== 'nobody');
+
+        return {
+          ...user,
+          canMessage,
+          connectionStatus: user.isAi ? 'connected' : connInfo.status,
+          connectionRequestId: connInfo.requestId,
+        };
       }),
     );
   }

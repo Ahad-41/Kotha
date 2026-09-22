@@ -10,9 +10,10 @@ import { AppHeader } from "@/components/app-header";
 import { FormattedText } from "@/components/formatted-text";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { ConfirmModal } from "@/components/ui/confirm-modal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthBootstrap } from "@/hooks/use-auth-bootstrap";
-import { api, ApiError, type ConversationItem, type MessageItem, type UserSearchResult } from "@/lib/api";
+import { api, ApiError, type ConversationItem, type FriendItem, type MessageItem, type UserSearchResult } from "@/lib/api";
 
 function VoiceMessagePlayer({
   audioId,
@@ -75,6 +76,22 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
   const [filterQuery, setFilterQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [sidebarTab, setSidebarTab] = useState<"chats" | "friends">("chats");
+  const [connectionFeedback, setConnectionFeedback] = useState<string | null>(null);
+
+  // Rename conversation state
+  const [isRenameOpen, setIsRenameOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const typingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Confirmation modal states
+  const [deleteConfirmConvId, setDeleteConfirmConvId] = useState<string | null>(null);
+  const [unfriendTarget, setUnfriendTarget] = useState<FriendItem | null>(null);
+  const [alertInfo, setAlertInfo] = useState<{
+    title: string;
+    description: string;
+    variant?: "danger" | "warning" | "primary";
+  } | null>(null);
 
   // Active chat state
   const [inputText, setInputText] = useState("");
@@ -169,6 +186,73 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
     enabled: Boolean(accessToken && searchQuery.trim().length > 0),
   });
 
+  // Friends query
+  const friendsQuery = useQuery({
+    queryKey: ["friends", accessToken],
+    queryFn: () => api.getFriends(accessToken as string),
+    enabled: Boolean(accessToken),
+  });
+
+  // Connection requests query
+  const requestsQuery = useQuery({
+    queryKey: ["connection-requests", accessToken],
+    queryFn: () => api.getConnectionRequests(accessToken as string),
+    enabled: Boolean(accessToken),
+  });
+
+  const sendConnectionMutation = useMutation({
+    mutationFn: (receiverId: string) => api.sendConnectionRequest(accessToken as string, receiverId),
+    onSuccess: () => {
+      setConnectionFeedback(tChat("requestSuccess"));
+      queryClient.invalidateQueries({ queryKey: ["connection-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["search-users"] });
+      setTimeout(() => setConnectionFeedback(null), 3000);
+    },
+    onError: (err) => {
+      setAlertInfo({
+        title: "Connection Request",
+        description: err instanceof ApiError ? err.message : "Failed to send connection request",
+        variant: "warning",
+      });
+    },
+  });
+
+  const acceptRequestMutation = useMutation({
+    mutationFn: (requestId: string) => api.acceptConnectionRequest(accessToken as string, requestId),
+    onSuccess: () => {
+      setConnectionFeedback(tChat("acceptSuccess"));
+      queryClient.invalidateQueries({ queryKey: ["friends"] });
+      queryClient.invalidateQueries({ queryKey: ["connection-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["search-users"] });
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      setTimeout(() => setConnectionFeedback(null), 3000);
+    },
+  });
+
+  const rejectRequestMutation = useMutation({
+    mutationFn: (requestId: string) => api.rejectConnectionRequest(accessToken as string, requestId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["connection-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["search-users"] });
+    },
+  });
+
+  const cancelRequestMutation = useMutation({
+    mutationFn: (requestId: string) => api.cancelConnectionRequest(accessToken as string, requestId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["connection-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["search-users"] });
+    },
+  });
+
+  const removeFriendMutation = useMutation({
+    mutationFn: (friendId: string) => api.removeFriend(accessToken as string, friendId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["friends"] });
+      queryClient.invalidateQueries({ queryKey: ["search-users"] });
+    },
+  });
+
   const createConversationMutation = useMutation({
     mutationFn: (targetUserId: string) =>
       api.createConversation(accessToken as string, {
@@ -183,9 +267,43 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
       window.history.pushState(null, "", `/chat/${newConv.id}`);
     },
     onError: (err) => {
-      alert(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setAlertInfo({
+        title: "Conversation Error",
+        description: err instanceof ApiError ? err.message : "Something went wrong. Please try again.",
+        variant: "warning",
+      });
     },
   });
+
+  const deleteConversationMutation = useMutation({
+    mutationFn: (convId: string) => api.deleteConversation(accessToken as string, convId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      setActiveConversationId(null);
+      window.history.pushState(null, "", "/chat");
+    },
+  });
+
+  const renameConversationMutation = useMutation({
+    mutationFn: ({ convId, title }: { convId: string; title: string }) =>
+      api.renameConversation(accessToken as string, convId, title),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      setIsRenameOpen(false);
+    },
+  });
+
+  const suggestTitleMutation = useMutation({
+    mutationFn: (convId: string) => api.suggestTitle(accessToken as string, convId),
+    onSuccess: (data) => setNewTitle(data.title),
+  });
+
+  // Mark conversation messages read when active conversation changes
+  useEffect(() => {
+    if (activeConversationId && accessToken) {
+      api.markRead(accessToken, activeConversationId).catch(() => {});
+    }
+  }, [activeConversationId, accessToken, messagesQuery.data]);
 
   // Socket setup
   useEffect(() => {
@@ -199,6 +317,18 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
     socketRef.current = socket;
 
     socket.on("conversation.update", () => {
+      queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    });
+
+    socket.on("connection.request", () => {
+      queryClient.invalidateQueries({ queryKey: ["connection-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["search-users"] });
+    });
+
+    socket.on("connection.accepted", () => {
+      queryClient.invalidateQueries({ queryKey: ["friends"] });
+      queryClient.invalidateQueries({ queryKey: ["connection-requests"] });
+      queryClient.invalidateQueries({ queryKey: ["search-users"] });
       queryClient.invalidateQueries({ queryKey: ["conversations"] });
     });
 
@@ -313,18 +443,56 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
   const optimizeMutation = useMutation({
     mutationFn: (text: string) => api.optimizeMessage(accessToken as string, text),
     onSuccess: (res) => setInputText(res.text),
-    onError: () => alert(tChat("aiToolError")),
+    onError: () =>
+      setAlertInfo({
+        title: "AI Message Optimizer",
+        description: tChat("aiToolError"),
+        variant: "warning",
+      }),
   });
 
   const translateMutation = useMutation({
     mutationFn: (text: string) => api.translateMessage(accessToken as string, text),
     onSuccess: (res) => setInputText(res.text),
-    onError: () => alert(tChat("aiToolError")),
+    onError: () =>
+      setAlertInfo({
+        title: "AI Translator",
+        description: tChat("aiToolError"),
+        variant: "warning",
+      }),
   });
 
   async function handleSend() {
     if (!inputText.trim() || !activeConversationId || sendMessageMutation.isPending) return;
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    if (socketRef.current && activeConversationId) {
+      socketRef.current.emit("typing", {
+        conversationId: activeConversationId,
+        isTyping: false,
+      });
+    }
     sendMessageMutation.mutate(inputText.trim());
+  }
+
+  function handleInputChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
+    setInputText(e.target.value);
+
+    if (socketRef.current && activeConversationId) {
+      socketRef.current.emit("typing", {
+        conversationId: activeConversationId,
+        isTyping: true,
+      });
+
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      typingTimeoutRef.current = setTimeout(() => {
+        if (socketRef.current && activeConversationId) {
+          socketRef.current.emit("typing", {
+            conversationId: activeConversationId,
+            isTyping: false,
+          });
+        }
+      }, 2000);
+    }
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
@@ -366,7 +534,11 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
           );
           queryClient.invalidateQueries({ queryKey: ["conversations"] });
         } catch (err) {
-          alert(`Failed to send voice message: ${(err as Error).message}`);
+          setAlertInfo({
+            title: "Voice Message",
+            description: `Failed to send voice message: ${(err as Error).message}`,
+            variant: "warning",
+          });
         }
 
         stream.getTracks().forEach((track) => track.stop());
@@ -380,7 +552,11 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
         setRecordingSeconds((prev) => prev + 1);
       }, 1000);
     } catch {
-      alert("Microphone permission was denied or not supported.");
+      setAlertInfo({
+        title: "Microphone Access",
+        description: "Microphone permission was denied or not supported.",
+        variant: "warning",
+      });
     }
   }
 
@@ -438,7 +614,10 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
             {/* Sidebar Top: New Chat + Collapse */}
             <div className="p-3 border-b border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
               <Button
-                onClick={() => setIsModalOpen(true)}
+                onClick={() => {
+                  setIsModalOpen(true);
+                  setConnectionFeedback(null);
+                }}
                 className="flex-1 justify-start gap-2 rounded-xl bg-white/[0.08] text-white hover:bg-white/[0.14] text-xs font-semibold h-9 shadow-sm"
               >
                 <span className="text-base leading-none font-light">+</span>
@@ -456,103 +635,288 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
               </button>
             </div>
 
-            {/* Filter Search Input */}
-            <div className="p-3 pb-2 shrink-0">
-              <div className="relative">
-                <input
-                  type="text"
-                  value={filterQuery}
-                  onChange={(e) => setFilterQuery(e.target.value)}
-                  placeholder="Search chats..."
-                  className="h-8 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-primary focus:outline-none"
-                />
-                {filterQuery && (
-                  <button
-                    onClick={() => setFilterQuery("")}
-                    className="absolute right-2.5 top-2 text-xs text-zinc-500 hover:text-white"
-                  >
-                    ✕
-                  </button>
+            {/* Sidebar Tab Switcher: Chats vs Friends */}
+            <div className="px-3 pt-2.5 pb-1 flex items-center gap-1.5 shrink-0">
+              <button
+                onClick={() => setSidebarTab("chats")}
+                className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-all ${
+                  sidebarTab === "chats"
+                    ? "bg-white/[0.1] text-white shadow-sm"
+                    : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
+                }`}
+              >
+                {tChat("tabChats")}
+              </button>
+              <button
+                onClick={() => setSidebarTab("friends")}
+                className={`flex-1 py-1.5 px-2.5 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                  sidebarTab === "friends"
+                    ? "bg-white/[0.1] text-white shadow-sm"
+                    : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
+                }`}
+              >
+                <span>{tChat("tabFriends")}</span>
+                {Boolean(requestsQuery.data?.incoming?.length) && (
+                  <span className="flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-black">
+                    {requestsQuery.data?.incoming.length}
+                  </span>
                 )}
-              </div>
+              </button>
             </div>
 
-            {/* Conversations Scrollable List */}
-            <div className="flex-1 overflow-y-auto px-2 space-y-1 min-h-0">
-              {conversationsQuery.isLoading && (
-                <div className="space-y-2 p-2">
-                  <Skeleton className="h-14 w-full rounded-xl bg-white/[0.04]" />
-                  <Skeleton className="h-14 w-full rounded-xl bg-white/[0.04]" />
-                  <Skeleton className="h-14 w-full rounded-xl bg-white/[0.04]" />
+            {sidebarTab === "chats" ? (
+              <>
+                {/* Filter Search Input */}
+                <div className="p-3 pb-2 shrink-0">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={filterQuery}
+                      onChange={(e) => setFilterQuery(e.target.value)}
+                      placeholder="Search chats..."
+                      className="h-8 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-primary focus:outline-none"
+                    />
+                    {filterQuery && (
+                      <button
+                        onClick={() => setFilterQuery("")}
+                        className="absolute right-2.5 top-2 text-xs text-zinc-500 hover:text-white"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
                 </div>
-              )}
 
-              {filteredConversations.length === 0 && !conversationsQuery.isLoading && (
-                <div className="p-6 text-center">
-                  <p className="text-xs text-zinc-500">
-                    {filterQuery ? "No matches found" : "No conversations yet"}
-                  </p>
-                </div>
-              )}
+                {/* Conversations Scrollable List */}
+                <div className="flex-1 overflow-y-auto px-2 space-y-1 min-h-0">
+                  {conversationsQuery.isLoading && (
+                    <div className="space-y-2 p-2">
+                      <Skeleton className="h-14 w-full rounded-xl bg-white/[0.04]" />
+                      <Skeleton className="h-14 w-full rounded-xl bg-white/[0.04]" />
+                      <Skeleton className="h-14 w-full rounded-xl bg-white/[0.04]" />
+                    </div>
+                  )}
 
-              {filteredConversations.map((conv) => {
-                const other = conv.members.find((m) => m.id !== user?.id) || conv.members[0];
-                const title = conv.title || other?.name || other?.email || "Chat";
-                const isSelected = conv.id === activeConversationId;
+                  {filteredConversations.length === 0 && !conversationsQuery.isLoading && (
+                    <div className="p-6 text-center">
+                      <p className="text-xs text-zinc-500">
+                        {filterQuery ? "No matches found" : "No conversations yet"}
+                      </p>
+                    </div>
+                  )}
 
-                return (
-                  <button
-                    key={conv.id}
-                    onClick={() => handleSelectConversation(conv.id)}
-                    className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-all ${
-                      isSelected
-                        ? "bg-white/[0.08] text-white border-white/10 shadow-sm"
-                        : "border-transparent hover:bg-white/[0.03] text-zinc-300 hover:text-white"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary font-semibold text-xs border border-primary/30">
-                        {other?.isAi ? "🤖" : title.charAt(0).toUpperCase()}
-                        <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-[#0c0808]" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold truncate flex items-center gap-1.5">
-                          <span>{title}</span>
-                          {other?.isAi && (
-                            <span className="rounded bg-primary/20 text-[9px] text-primary px-1 font-mono">
-                              AI
+                  {filteredConversations.map((conv) => {
+                    const other = conv.members.find((m) => m.id !== user?.id) || conv.members[0];
+                    const title = conv.title || other?.name || other?.email || "Chat";
+                    const isSelected = conv.id === activeConversationId;
+
+                    return (
+                      <button
+                        key={conv.id}
+                        onClick={() => handleSelectConversation(conv.id)}
+                        className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-all ${
+                          isSelected
+                            ? "bg-white/[0.08] text-white border-white/10 shadow-sm"
+                            : "border-transparent hover:bg-white/[0.03] text-zinc-300 hover:text-white"
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary font-semibold text-xs border border-primary/30">
+                            {other?.isAi ? "🤖" : title.charAt(0).toUpperCase()}
+                            <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-[#0c0808]" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold truncate flex items-center gap-1.5">
+                              <span>{title}</span>
+                              {other?.isAi && (
+                                <span className="rounded bg-primary/20 text-[9px] text-primary px-1 font-mono">
+                                  AI
+                                </span>
+                              )}
+                            </p>
+                            <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                              {conv.lastMessage
+                                ? conv.lastMessage.type === "voice"
+                                  ? "🎙️ Voice message"
+                                  : conv.lastMessage.body
+                                : "New chat"}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
+                          <span className="text-[10px] text-zinc-500 font-mono">
+                            {conv.lastMessage
+                              ? new Date(conv.lastMessage.createdAt).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })
+                              : ""}
+                          </span>
+                          {conv.unreadCount > 0 && (
+                            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-white">
+                              {conv.unreadCount}
                             </span>
                           )}
-                        </p>
-                        <p className="text-[11px] text-zinc-400 truncate mt-0.5">
-                          {conv.lastMessage
-                            ? conv.lastMessage.type === "voice"
-                              ? "🎙️ Voice message"
-                              : conv.lastMessage.body
-                            : "New chat"}
-                        </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              /* Friends & Requests Tab */
+              <div className="flex-1 overflow-y-auto px-2 space-y-4 py-2 min-h-0">
+                {/* Incoming Requests */}
+                {Boolean(requestsQuery.data?.incoming && requestsQuery.data.incoming.length > 0) && (
+                  <div className="space-y-1.5">
+                    <div className="px-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-primary">
+                        {tChat("incomingRequests")} ({requestsQuery.data!.incoming.length})
+                      </span>
+                    </div>
+                    {requestsQuery.data!.incoming.map((req) => (
+                      <div
+                        key={req.id}
+                        className="flex flex-col gap-2 p-2.5 rounded-xl border border-white/10 bg-white/[0.04]"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary font-semibold text-xs border border-primary/30">
+                            {req.user.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs font-semibold text-white truncate">{req.user.name}</p>
+                            <p className="text-[10px] text-zinc-400 truncate">{req.user.email}</p>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={() => acceptRequestMutation.mutate(req.id)}
+                            disabled={acceptRequestMutation.isPending}
+                            className="flex-1 py-1 px-2 rounded-lg bg-primary text-black font-semibold text-xs hover:bg-primary/90 transition-colors"
+                          >
+                            {tChat("accept")}
+                          </button>
+                          <button
+                            onClick={() => rejectRequestMutation.mutate(req.id)}
+                            disabled={rejectRequestMutation.isPending}
+                            className="py-1 px-2.5 rounded-lg bg-white/10 text-zinc-300 hover:text-white font-medium text-xs hover:bg-white/20 transition-colors"
+                          >
+                            {tChat("decline")}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Sent / Outgoing Requests */}
+                {Boolean(requestsQuery.data?.outgoing && requestsQuery.data.outgoing.length > 0) && (
+                  <div className="space-y-1.5">
+                    <div className="px-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                        {tChat("outgoingRequests")} ({requestsQuery.data!.outgoing.length})
+                      </span>
+                    </div>
+                    {requestsQuery.data!.outgoing.map((req) => (
+                      <div
+                        key={req.id}
+                        className="flex items-center justify-between p-2 rounded-xl border border-white/5 bg-white/[0.02]"
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-300 font-semibold text-xs">
+                            {req.user.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-zinc-200 truncate">{req.user.name}</p>
+                            <span className="text-[10px] text-amber-400/90">{tChat("requestSent")}</span>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => cancelRequestMutation.mutate(req.id)}
+                          disabled={cancelRequestMutation.isPending}
+                          className="text-[11px] text-zinc-400 hover:text-white px-2 py-0.5 rounded hover:bg-white/10 transition-colors"
+                        >
+                          {tChat("cancelRequest")}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Connected Friends List */}
+                <div className="space-y-1.5">
+                  <div className="px-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                      {tChat("friendsList")} ({friendsQuery.data?.length ?? 0})
+                    </span>
+                  </div>
+
+                  {friendsQuery.isLoading && (
+                    <div className="space-y-2 p-1">
+                      <Skeleton className="h-12 w-full rounded-xl bg-white/[0.04]" />
+                      <Skeleton className="h-12 w-full rounded-xl bg-white/[0.04]" />
+                    </div>
+                  )}
+
+                  {!friendsQuery.isLoading && friendsQuery.data?.length === 0 && (
+                    <div className="p-6 text-center space-y-3">
+                      <p className="text-xs text-zinc-400">{tChat("noFriends")}</p>
+                      <Button
+                        onClick={() => {
+                          setIsModalOpen(true);
+                          setConnectionFeedback(null);
+                        }}
+                        className="h-8 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-semibold text-white"
+                      >
+                        + Find Friends
+                      </Button>
+                    </div>
+                  )}
+
+                  {friendsQuery.data?.map((friend: FriendItem) => (
+                    <div
+                      key={friend.id}
+                      className="group flex items-center justify-between p-2 rounded-xl border border-transparent hover:border-white/10 hover:bg-white/[0.04] transition-all"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary font-semibold text-xs border border-primary/30">
+                          {friend.name.charAt(0).toUpperCase()}
+                          <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-[#0c0808]" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-white truncate">{friend.name}</p>
+                          <p className="text-[10px] text-zinc-400 truncate">{friend.email}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => {
+                            if (friend.conversationId) {
+                              handleSelectConversation(friend.conversationId);
+                            } else {
+                              createConversationMutation.mutate(friend.id);
+                            }
+                          }}
+                          disabled={createConversationMutation.isPending}
+                          className="px-2.5 py-1 rounded-lg bg-primary/20 text-primary hover:bg-primary/30 text-xs font-semibold transition-colors"
+                        >
+                          {tChat("startChat")}
+                        </button>
+                        <button
+                          onClick={() => setUnfriendTarget(friend)}
+                          className="opacity-0 group-hover:opacity-100 p-1 text-zinc-500 hover:text-red-400 transition-opacity"
+                          title={tChat("removeFriend")}
+                        >
+                          ✕
+                        </button>
                       </div>
                     </div>
-
-                    <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
-                      <span className="text-[10px] text-zinc-500 font-mono">
-                        {conv.lastMessage
-                          ? new Date(conv.lastMessage.createdAt).toLocaleTimeString([], {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })
-                          : ""}
-                      </span>
-                      {conv.unreadCount > 0 && (
-                        <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[9px] font-bold text-white">
-                          {conv.unreadCount}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </aside>
 
           {/* Draggable Resizer Handle */}
@@ -592,38 +956,79 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                     )}
 
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/20 text-primary font-semibold text-xs border border-primary/30 shrink-0">
-                        {peer?.name?.charAt(0).toUpperCase() ?? "C"}
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/20 text-primary font-semibold text-xs border border-primary/30 shrink-0">
+                        {peer?.isAi ? "🤖" : (peer?.name?.charAt(0).toUpperCase() ?? "C")}
                       </div>
                       <div className="min-w-0">
-                        <h2 className="text-xs sm:text-sm font-semibold text-white leading-tight truncate">
-                          {peer?.name ?? "Conversation"}
-                        </h2>
+                        <div className="flex items-center gap-1.5">
+                          <h2 className="text-xs sm:text-sm font-semibold text-white leading-tight truncate">
+                            {activeConversation.title || peer?.name || "Conversation"}
+                          </h2>
+                          <button
+                            onClick={() => {
+                              setNewTitle(activeConversation.title || peer?.name || "");
+                              setIsRenameOpen(true);
+                            }}
+                            className="p-1 rounded text-zinc-500 hover:text-white hover:bg-white/10 transition-colors text-xs"
+                            title={tChat("renameChat")}
+                          >
+                            ✏️
+                          </button>
+                        </div>
                         <div className="flex items-center gap-1.5 text-[10px] text-zinc-400">
                           <span
                             className={`h-1.5 w-1.5 rounded-full ${
                               otherUserTyping ? "bg-primary animate-pulse" : "bg-emerald-500"
                             }`}
                           />
-                          <span>{otherUserTyping ? "typing..." : "Active"}</span>
+                          <span>{otherUserTyping ? tChat("typing") : "Active"}</span>
                         </div>
                       </div>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <span className="hidden sm:inline-block text-[10px] font-mono text-zinc-400 bg-white/[0.04] px-2 py-0.5 rounded-full border border-white/[0.06]">
                       Tip: @ai for assistant
                     </span>
-                    <Link href={`/chat/${activeConversationId}/call`}>
+
+                    {/* Audio Call */}
+                    <Link href={`/chat/${activeConversationId}/call?type=audio`}>
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 gap-1 px-2.5 text-xs rounded-xl border-white/10 hover:bg-white/[0.06]"
+                        className="h-7 gap-1 px-2.5 text-xs rounded-xl border-white/10 hover:bg-white/[0.06] text-zinc-200"
+                        title={tChat("audioCall")}
                       >
-                        📞 Call
+                        📞 <span className="hidden sm:inline">{tChat("audioCall")}</span>
                       </Button>
                     </Link>
+
+                    {/* Video Call */}
+                    <Link href={`/chat/${activeConversationId}/call?type=video`}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 gap-1 px-2.5 text-xs rounded-xl border-white/10 hover:bg-white/[0.06] text-zinc-200"
+                        title={tChat("videoCall")}
+                      >
+                        📹 <span className="hidden sm:inline">{tChat("videoCall")}</span>
+                      </Button>
+                    </Link>
+
+                    {/* Delete Conversation */}
+                    <button
+                      onClick={() => {
+                        if (activeConversationId) {
+                          setDeleteConfirmConvId(activeConversationId);
+                        }
+                      }}
+                      disabled={deleteConversationMutation.isPending}
+                      className="h-7 w-7 flex items-center justify-center rounded-xl border border-white/10 text-zinc-400 hover:text-rose-400 hover:border-rose-500/30 hover:bg-rose-500/10 transition-colors text-xs"
+                      title={tChat("deleteChat")}
+                    >
+                      🗑️
+                    </button>
                   </div>
                 </div>
 
@@ -713,11 +1118,33 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                                 minute: "2-digit",
                               })}
                             </span>
+                            {isMine && (
+                              <span className="text-[10px] ml-0.5">
+                                {msg.status === "read" ? "✓✓" : "✓"}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
                     );
                   })}
+
+                  {/* Real-time Typing Bubble */}
+                  {otherUserTyping && (
+                    <div className="flex items-center gap-2 py-1">
+                      <div className="flex h-6 w-6 items-center justify-center rounded-full bg-white/10 text-white font-semibold text-[10px]">
+                        {peer?.name?.charAt(0).toUpperCase() ?? "•"}
+                      </div>
+                      <div className="flex items-center gap-1 bg-white/[0.06] border border-white/10 px-3 py-1.5 rounded-2xl rounded-bl-sm">
+                        <span className="h-1.5 w-1.5 rounded-full bg-primary animate-bounce [animation-delay:-0.3s]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-primary animate-bounce [animation-delay:-0.15s]" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-primary animate-bounce" />
+                        <span className="text-[10px] text-zinc-400 ml-1.5">
+                          {peer?.name ?? "User"} {tChat("typing")}
+                        </span>
+                      </div>
+                    </div>
+                  )}
 
                   {/* AI Streaming Response */}
                   {streamingAiText && (
@@ -747,19 +1174,19 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                         type="button"
                         disabled={!inputText.trim() || optimizeMutation.isPending}
                         onClick={() => optimizeMutation.mutate(inputText.trim())}
-                        className="rounded-lg bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors border border-white/[0.06]"
-                        title="AI Rewrite"
+                        className="rounded-lg bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors border border-white/[0.06] disabled:opacity-50"
+                        title="AI Rewrite / Enhance"
                       >
-                        ✨ Rewrite
+                        {optimizeMutation.isPending ? "✨ Enhancing..." : "✨ Enhance"}
                       </button>
                       <button
                         type="button"
                         disabled={!inputText.trim() || translateMutation.isPending}
                         onClick={() => translateMutation.mutate(inputText.trim())}
-                        className="rounded-lg bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors border border-white/[0.06]"
-                        title="AI Translate"
+                        className="rounded-lg bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors border border-white/[0.06] disabled:opacity-50"
+                        title="AI Translate to English"
                       >
-                        🌐 Translate
+                        {translateMutation.isPending ? "🌐 Translating..." : "🌐 Translate"}
                       </button>
                     </div>
 
@@ -800,7 +1227,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                     <textarea
                       ref={textareaRef}
                       value={inputText}
-                      onChange={(e) => setInputText(e.target.value)}
+                      onChange={handleInputChange}
                       onKeyDown={handleKeyDown}
                       placeholder={
                         isRecording ? "Recording voice message..." : "Type a message... (@ai for AI help)"
@@ -840,17 +1267,157 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
         </div>
       </div>
 
-      {/* New Chat Modal */}
+      {/* New Chat & Search Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150">
           <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0c0808] p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
-              <h3 className="text-sm font-semibold text-white">Start New Conversation</h3>
+              <h3 className="text-sm font-semibold text-white">Find People & Connect</h3>
               <button
                 onClick={() => {
                   setIsModalOpen(false);
                   setSearchQuery("");
+                  setConnectionFeedback(null);
                 }}
+                className="rounded-lg p-1 text-xs text-zinc-400 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            {connectionFeedback && (
+              <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/20 text-xs text-primary font-medium flex items-center gap-2">
+                <span>✓</span>
+                <span>{connectionFeedback}</span>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search user by name, email, or phone..."
+                autoFocus
+                className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-primary focus:outline-none"
+              />
+
+              <div className="max-h-64 overflow-y-auto space-y-1">
+                {searchUsersQuery.isLoading && (
+                  <div className="space-y-2 py-2">
+                    <Skeleton className="h-12 w-full rounded-xl bg-white/[0.04]" />
+                    <Skeleton className="h-12 w-full rounded-xl bg-white/[0.04]" />
+                  </div>
+                )}
+
+                {searchQuery.trim() && searchUsersQuery.data?.length === 0 && !searchUsersQuery.isLoading && (
+                  <p className="text-xs text-zinc-500 text-center py-4">No users found</p>
+                )}
+
+                {searchUsersQuery.data?.map((targetUser: UserSearchResult) => {
+                  const isConnected = targetUser.connectionStatus === "connected" || targetUser.isAi;
+                  const isPendingSent = targetUser.connectionStatus === "pending_sent";
+                  const isPendingReceived = targetUser.connectionStatus === "pending_received";
+
+                  return (
+                    <div
+                      key={targetUser.id}
+                      className="w-full flex items-center justify-between p-2.5 rounded-xl border border-white/[0.04] bg-white/[0.02] hover:bg-white/[0.05] transition-all text-left"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary font-semibold text-xs border border-primary/30">
+                          {targetUser.isAi ? "🤖" : targetUser.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-white truncate flex items-center gap-1.5">
+                            <span>{targetUser.name}</span>
+                            {targetUser.connectionStatus === "connected" && !targetUser.isAi && (
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-medium">
+                                {tChat("connected")}
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-zinc-400 truncate">{targetUser.email}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isConnected ? (
+                          <button
+                            onClick={() => createConversationMutation.mutate(targetUser.id)}
+                            disabled={createConversationMutation.isPending}
+                            className="px-2.5 py-1 rounded-lg bg-primary text-black font-semibold text-xs hover:bg-primary/90 transition-colors"
+                          >
+                            Chat →
+                          </button>
+                        ) : isPendingSent ? (
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[10px] text-amber-400 font-medium">
+                              {tChat("requestSent")}
+                            </span>
+                            {targetUser.connectionRequestId && (
+                              <button
+                                onClick={() => cancelRequestMutation.mutate(targetUser.connectionRequestId!)}
+                                disabled={cancelRequestMutation.isPending}
+                                className="text-[10px] text-zinc-500 hover:text-white px-1.5 py-0.5 rounded hover:bg-white/10"
+                              >
+                                {tChat("cancelRequest")}
+                              </button>
+                            )}
+                          </div>
+                        ) : isPendingReceived ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => {
+                                if (targetUser.connectionRequestId) {
+                                  acceptRequestMutation.mutate(targetUser.connectionRequestId);
+                                }
+                              }}
+                              disabled={acceptRequestMutation.isPending}
+                              className="px-2 py-0.5 rounded-lg bg-primary text-black font-semibold text-xs hover:bg-primary/90"
+                            >
+                              {tChat("accept")}
+                            </button>
+                            <button
+                              onClick={() => {
+                                if (targetUser.connectionRequestId) {
+                                  rejectRequestMutation.mutate(targetUser.connectionRequestId);
+                                }
+                              }}
+                              disabled={rejectRequestMutation.isPending}
+                              className="px-2 py-0.5 rounded-lg bg-white/10 text-zinc-300 font-medium text-xs hover:bg-white/20"
+                            >
+                              {tChat("decline")}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => sendConnectionMutation.mutate(targetUser.id)}
+                            disabled={sendConnectionMutation.isPending}
+                            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-white font-medium text-xs hover:bg-primary hover:text-black transition-colors"
+                          >
+                            <span>+</span>
+                            <span>{tChat("connect")}</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rename Conversation Modal */}
+      {isRenameOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0c0808] p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
+              <h3 className="text-sm font-semibold text-white">{tChat("renameChat")}</h3>
+              <button
+                onClick={() => setIsRenameOpen(false)}
                 className="rounded-lg p-1 text-xs text-zinc-400 hover:text-white"
               >
                 ✕
@@ -860,49 +1427,109 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
             <div className="space-y-3">
               <input
                 type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search user by name or email..."
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder={tChat("nicknamePlaceholder")}
                 autoFocus
                 className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-primary focus:outline-none"
               />
 
-              <div className="max-h-60 overflow-y-auto space-y-1">
-                {searchUsersQuery.isLoading && (
-                  <div className="space-y-2 py-2">
-                    <Skeleton className="h-10 w-full rounded-xl bg-white/[0.04]" />
-                    <Skeleton className="h-10 w-full rounded-xl bg-white/[0.04]" />
-                  </div>
-                )}
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (activeConversationId) {
+                      suggestTitleMutation.mutate(activeConversationId);
+                    }
+                  }}
+                  disabled={suggestTitleMutation.isPending}
+                  className="text-xs text-primary font-medium hover:underline flex items-center gap-1"
+                >
+                  <span>✨</span>
+                  <span>{suggestTitleMutation.isPending ? "..." : tChat("aiSuggest")}</span>
+                </button>
 
-                {searchQuery.trim() && searchUsersQuery.data?.length === 0 && !searchUsersQuery.isLoading && (
-                  <p className="text-xs text-zinc-500 text-center py-4">No users found</p>
-                )}
-
-                {searchUsersQuery.data?.map((targetUser: UserSearchResult) => (
-                  <button
-                    key={targetUser.id}
-                    onClick={() => createConversationMutation.mutate(targetUser.id)}
-                    disabled={createConversationMutation.isPending}
-                    className="w-full flex items-center justify-between p-2.5 rounded-xl border border-transparent hover:border-white/10 hover:bg-white/[0.04] transition-all text-left"
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsRenameOpen(false)}
+                    className="h-8 text-xs text-zinc-400 hover:text-white"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/20 text-primary font-semibold text-xs border border-primary/30">
-                        {targetUser.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <p className="text-xs font-semibold text-white">{targetUser.name}</p>
-                        <p className="text-[11px] text-zinc-400">{targetUser.email}</p>
-                      </div>
-                    </div>
-                    <span className="text-xs text-primary font-semibold">Chat →</span>
-                  </button>
-                ))}
+                    {tChat("cancel")}
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      if (activeConversationId && newTitle.trim()) {
+                        renameConversationMutation.mutate({
+                          convId: activeConversationId,
+                          title: newTitle.trim(),
+                        });
+                      }
+                    }}
+                    disabled={!newTitle.trim() || renameConversationMutation.isPending}
+                    className="h-8 text-xs font-semibold"
+                  >
+                    {renameConversationMutation.isPending ? "..." : tChat("save")}
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
         </div>
       )}
+
+      {/* Delete Conversation Confirmation Modal */}
+      <ConfirmModal
+        isOpen={Boolean(deleteConfirmConvId)}
+        onClose={() => setDeleteConfirmConvId(null)}
+        onConfirm={() => {
+          if (deleteConfirmConvId) {
+            deleteConversationMutation.mutate(deleteConfirmConvId);
+            setDeleteConfirmConvId(null);
+          }
+        }}
+        title={tChat("deleteChat")}
+        description={tChat("deleteConfirm")}
+        confirmText={t("delete")}
+        cancelText={t("cancel")}
+        variant="danger"
+        isLoading={deleteConversationMutation.isPending}
+      />
+
+      {/* Unfriend Confirmation Modal */}
+      <ConfirmModal
+        isOpen={Boolean(unfriendTarget)}
+        onClose={() => setUnfriendTarget(null)}
+        onConfirm={() => {
+          if (unfriendTarget) {
+            removeFriendMutation.mutate(unfriendTarget.id);
+            setUnfriendTarget(null);
+          }
+        }}
+        title={tChat("removeFriend")}
+        description={
+          unfriendTarget
+            ? `Are you sure you want to remove ${unfriendTarget.name} from your friends? You will no longer be able to message each other until reconnected.`
+            : ""
+        }
+        confirmText="Remove"
+        cancelText={t("cancel")}
+        variant="danger"
+        isLoading={removeFriendMutation.isPending}
+      />
+
+      {/* General Notice / Alert Modal */}
+      <ConfirmModal
+        isOpen={Boolean(alertInfo)}
+        onClose={() => setAlertInfo(null)}
+        title={alertInfo?.title ?? "Notice"}
+        description={alertInfo?.description}
+        variant={alertInfo?.variant ?? "warning"}
+        showCancel={false}
+        confirmText="OK"
+      />
     </div>
   );
 }

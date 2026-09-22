@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 const SAMPLE_RATE = 16000;
 
@@ -20,15 +20,27 @@ export function useLiveAudio({ onFrame }: UseLiveAudioOptions) {
   const streamRef = useRef<MediaStream | null>(null);
   const captureNodeRef = useRef<AudioWorkletNode | null>(null);
   const playbackNodeRef = useRef<AudioWorkletNode | null>(null);
+  const [isMuted, setIsMuted] = useState(false);
 
   const onFrameRef = useRef(onFrame);
   useEffect(() => {
     onFrameRef.current = onFrame;
   }, [onFrame]);
 
+  const toggleMute = useCallback(() => {
+    setIsMuted((prev) => {
+      const next = !prev;
+      streamRef.current?.getAudioTracks().forEach((track) => {
+        track.enabled = !next;
+      });
+      return next;
+    });
+  }, []);
+
   const start = useCallback(async () => {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     streamRef.current = stream;
+    setIsMuted(false);
 
     const audioContext = new AudioContext({ sampleRate: SAMPLE_RATE });
     audioContextRef.current = audioContext;
@@ -65,6 +77,7 @@ export function useLiveAudio({ onFrame }: UseLiveAudioOptions) {
   const stop = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
+    setIsMuted(false);
     captureNodeRef.current?.disconnect();
     captureNodeRef.current = null;
     playbackNodeRef.current?.disconnect();
@@ -73,5 +86,5 @@ export function useLiveAudio({ onFrame }: UseLiveAudioOptions) {
     audioContextRef.current = null;
   }, []);
 
-  return { start, stop, playFrame };
+  return { start, stop, playFrame, isMuted, toggleMute };
 }

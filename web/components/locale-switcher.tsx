@@ -83,7 +83,7 @@ export function LocaleSwitcher() {
         <div
           role="listbox"
           aria-label={t("language")}
-          className="absolute right-0 top-full mt-2 z-50 min-w-[140px] overflow-hidden rounded-lg border border-[#333333] bg-[#141113] p-1.5 shadow-2xl backdrop-blur-md animate-in fade-in-0 zoom-in-95 duration-100"
+          className="absolute left-0 top-full mt-1.5 z-50 min-w-[140px] overflow-hidden rounded-xl border border-white/10 bg-[#141113] p-1.5 shadow-2xl backdrop-blur-xl animate-in fade-in-0 zoom-in-95 duration-100"
         >
           {LOCALES.map((code) => {
             const isSelected = code === locale;
