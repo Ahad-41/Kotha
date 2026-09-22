@@ -30,12 +30,12 @@ describe('ChatController', () => {
         .mockImplementation(async (_userId, _dto, onToken) => {
           onToken('Hello');
           onToken(' world');
-            return {
-              conversationId: 'c-1',
-              messageId: 'm-1',
-              reply: 'Hello world',
-            };
-          }),
+          return {
+            conversationId: 'c-1',
+            messageId: 'm-1',
+            reply: 'Hello world',
+          };
+        }),
     };
 
     const chatGateway = {

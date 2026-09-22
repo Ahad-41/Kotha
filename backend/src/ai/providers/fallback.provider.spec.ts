@@ -27,7 +27,9 @@ describe('FallbackProvider', () => {
     const p1: LlmProvider = {
       name: 'mistral',
       chat: jest.fn(),
-      complete: jest.fn().mockRejectedValue(new Error('Rate limit exceeded (429)')),
+      complete: jest
+        .fn()
+        .mockRejectedValue(new Error('Rate limit exceeded (429)')),
     };
     const p2: LlmProvider = {
       name: 'google_ai_studio',
@@ -63,7 +65,9 @@ describe('FallbackProvider', () => {
 
     const fallback = new FallbackProvider([p1, p2]);
     const tokens: string[] = [];
-    for await (const token of fallback.chat([{ role: 'user', content: 'hi' }])) {
+    for await (const token of fallback.chat([
+      { role: 'user', content: 'hi' },
+    ])) {
       tokens.push(token);
     }
 

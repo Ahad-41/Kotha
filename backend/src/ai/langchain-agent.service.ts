@@ -52,7 +52,8 @@ export class LangChainAgentService {
       this.configService.get<string>('GEMINI_BASE_URL') ||
       'https://generativelanguage.googleapis.com/v1beta/openai';
     const geminiModelName =
-      this.configService.get<string>('GEMINI_MODEL') || 'gemini-3-flash-preview';
+      this.configService.get<string>('GEMINI_MODEL') ||
+      'gemini-3-flash-preview';
 
     const openRouterKey =
       this.configService.get<string>('OPENROUTER_API_KEY') || '';
@@ -114,7 +115,9 @@ export class LangChainAgentService {
     } else {
       this.primaryModel = null;
       this.fallbackModels = [];
-      this.logger.warn('LangChain initialized without any configured API keys.');
+      this.logger.warn(
+        'LangChain initialized without any configured API keys.',
+      );
     }
   }
 
@@ -132,11 +135,9 @@ export class LangChainAgentService {
       tools.length > 0 ? m.bindTools(tools) : m,
     );
 
-    return (
-      fallbacksBound.length > 0
-        ? primaryBound.withFallbacks({ fallbacks: fallbacksBound })
-        : primaryBound
-    ) as unknown as Runnable<BaseMessage[], AIMessageChunk>;
+    return (fallbacksBound.length > 0
+      ? primaryBound.withFallbacks({ fallbacks: fallbacksBound })
+      : primaryBound) as unknown as Runnable<BaseMessage[], AIMessageChunk>;
   }
 
   /**
@@ -161,7 +162,6 @@ export class LangChainAgentService {
 
     while (maxIterations > 0) {
       maxIterations--;
-      let currentContent = '';
       let accumulatedChunk: AIMessageChunk | null = null;
 
       try {
@@ -174,16 +174,13 @@ export class LangChainAgentService {
 
           // If token text is available, stream it
           if (typeof chunk.content === 'string' && chunk.content) {
-            currentContent += chunk.content;
             yield chunk.content;
           } else if (Array.isArray(chunk.content)) {
             for (const part of chunk.content) {
               if (typeof part === 'string') {
-                currentContent += part;
                 yield part;
               } else if (part && typeof part === 'object' && 'text' in part) {
                 const text = (part as { text: string }).text;
-                currentContent += text;
                 yield text;
               }
             }
@@ -263,7 +260,9 @@ export class LangChainAgentService {
           ? response.content
           : JSON.stringify(response.content);
       const cleaned = text.replace(/["'*`:\n]/g, '').trim();
-      return cleaned.slice(0, 50) || promptText.slice(0, 30).trim() || 'New Chat';
+      return (
+        cleaned.slice(0, 50) || promptText.slice(0, 30).trim() || 'New Chat'
+      );
     } catch (err) {
       this.logger.warn(`Failed to generate title: ${(err as Error).message}`);
       return promptText.slice(0, 30).trim() || 'New Chat';
@@ -273,10 +272,7 @@ export class LangChainAgentService {
   /**
    * Simple one-off completion (summarize, polish, etc.).
    */
-  async complete(
-    systemPrompt: string,
-    userPrompt: string,
-  ): Promise<string> {
+  async complete(systemPrompt: string, userPrompt: string): Promise<string> {
     if (!this.isConfigured) {
       throw new Error('No LLM provider configured in LangChain.');
     }

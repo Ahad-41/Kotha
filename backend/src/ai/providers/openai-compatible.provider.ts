@@ -69,7 +69,9 @@ export class OpenAiCompatibleProvider implements LlmProvider {
 
     if (!response.ok || !response.body) {
       const err = await response.text();
-      this.logger.error(`[${this.name}] chat error (${response.status}): ${err}`);
+      this.logger.error(
+        `[${this.name}] chat error (${response.status}): ${err}`,
+      );
       throw new Error(
         `[${this.name}] LLM chat failed with status ${response.status}`,
       );

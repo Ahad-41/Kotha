@@ -200,9 +200,9 @@ describe('AuthService', () => {
         expiresAt: new Date(Date.now() + 100000),
       });
 
-      await expect(authService.refresh('old-revoked-token')).rejects.toBeInstanceOf(
-        UnauthorizedException,
-      );
+      await expect(
+        authService.refresh('old-revoked-token'),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
     });
   });
 

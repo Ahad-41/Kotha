@@ -61,10 +61,7 @@ export class ChatController {
   }
 
   @Post('conversations/:id/suggest-title')
-  suggestTitle(
-    @CurrentUser() user: RequestUser,
-    @Param('id') id: string,
-  ) {
+  suggestTitle(@CurrentUser() user: RequestUser, @Param('id') id: string) {
     return this.chatService.suggestTitle(user.id, id);
   }
 

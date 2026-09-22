@@ -11,7 +11,10 @@ export interface SearchResult {
  * Searches the web using DuckDuckGo HTML / Instant Answers.
  * Does not require any external paid API keys.
  */
-export async function searchDuckDuckGo(query: string, maxResults = 4): Promise<SearchResult[]> {
+export async function searchDuckDuckGo(
+  query: string,
+  maxResults = 4,
+): Promise<SearchResult[]> {
   try {
     const url = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`;
     const response = await fetch(url, {
@@ -32,24 +35,41 @@ export async function searchDuckDuckGo(query: string, maxResults = 4): Promise<S
     // Parse DuckDuckGo HTML results with regex
     const resultBlocks = html.split('<div class="result results_links');
 
-    for (let i = 1; i < resultBlocks.length && results.length < maxResults; i++) {
+    for (
+      let i = 1;
+      i < resultBlocks.length && results.length < maxResults;
+      i++
+    ) {
       const block = resultBlocks[i];
 
       // Extract title & link
-      const linkMatch = block.match(/<a class="result__url"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
-      const titleMatch = block.match(/<a class="result__snippet[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i) ||
-        block.match(/<a class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
+      const linkMatch = block.match(
+        /<a class="result__url"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i,
+      );
+      const titleMatch =
+        block.match(
+          /<a class="result__snippet[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i,
+        ) ||
+        block.match(
+          /<a class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i,
+        );
 
       // Extract snippet
-      const snippetMatch = block.match(/<a class="result__snippet[^>]*>([\s\S]*?)<\/a>/i);
+      const snippetMatch = block.match(
+        /<a class="result__snippet[^>]*>([\s\S]*?)<\/a>/i,
+      );
 
       if (titleMatch) {
         const cleanTitle = (titleMatch[2] || '').replace(/<[^>]+>/g, '').trim();
         const rawUrl = titleMatch[1] || linkMatch?.[1] || '';
         // Extract real destination from DDG uddg parameter if present
         const realUrlMatch = rawUrl.match(/uddg=([^&]+)/);
-        const link = realUrlMatch ? decodeURIComponent(realUrlMatch[1]) : rawUrl;
-        const snippet = (snippetMatch?.[1] || '').replace(/<[^>]+>/g, '').trim();
+        const link = realUrlMatch
+          ? decodeURIComponent(realUrlMatch[1])
+          : rawUrl;
+        const snippet = (snippetMatch?.[1] || '')
+          .replace(/<[^>]+>/g, '')
+          .trim();
 
         if (cleanTitle && snippet) {
           results.push({
@@ -81,7 +101,10 @@ export async function searchDuckDuckGo(query: string, maxResults = 4): Promise<S
           });
         }
         if (data.RelatedTopics && data.RelatedTopics.length > 0) {
-          for (const topic of data.RelatedTopics.slice(0, maxResults - results.length)) {
+          for (const topic of data.RelatedTopics.slice(
+            0,
+            maxResults - results.length,
+          )) {
             if (topic.Text && topic.FirstURL) {
               results.push({
                 title: topic.Text.slice(0, 60),

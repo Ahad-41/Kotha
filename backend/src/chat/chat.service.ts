@@ -1,4 +1,5 @@
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { AiService } from '../ai/ai.service';
 import { ChatMessage } from '../ai/llm-provider.interface';
 import { PrismaService } from '../common/prisma/prisma.service';
@@ -16,7 +17,7 @@ export class ChatService {
   ) {}
 
   async getConversations(userId: string, filter?: 'human' | 'assistant') {
-    const where: any = { userId };
+    const where: Prisma.ConversationMemberWhereInput = { userId };
     if (filter === 'assistant') {
       where.conversation = { type: 'assistant' };
     } else {
@@ -532,7 +533,13 @@ export class ChatService {
       where: { conversationId },
       include: {
         user: {
-          select: { id: true, name: true, email: true, avatarKey: true, isAi: true },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            avatarKey: true,
+            isAi: true,
+          },
         },
       },
     });

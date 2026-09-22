@@ -50,9 +50,7 @@ export class FallbackProvider implements LlmProvider {
       }
     }
 
-    throw (
-      lastError || new Error('All LLM providers in fallback chain failed.')
-    );
+    throw lastError || new Error('All LLM providers in fallback chain failed.');
   }
 
   async complete(
@@ -80,8 +78,6 @@ export class FallbackProvider implements LlmProvider {
       }
     }
 
-    throw (
-      lastError || new Error('All LLM providers in fallback chain failed.')
-    );
+    throw lastError || new Error('All LLM providers in fallback chain failed.');
   }
 }

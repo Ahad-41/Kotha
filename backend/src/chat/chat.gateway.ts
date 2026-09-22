@@ -117,7 +117,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         .to(`conv:${data.conversationId}`)
         .emit('message.new', message);
 
-      const members = await this.chatService.getConversationMembers(data.conversationId);
+      const members = await this.chatService.getConversationMembers(
+        data.conversationId,
+      );
       for (const member of members) {
         this.server.to(`user:${member.id}`).emit('conversation.update', {
           conversationId: data.conversationId,
@@ -173,10 +175,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
   }
 
-  async broadcastNewMessage(conversationId: string, message: any) {
+  async broadcastNewMessage(conversationId: string, message: unknown) {
     this.server?.to(`conv:${conversationId}`).emit('message.new', message);
     try {
-      const members = await this.chatService.getConversationMembers(conversationId);
+      const members =
+        await this.chatService.getConversationMembers(conversationId);
       for (const member of members) {
         this.server?.to(`user:${member.id}`).emit('conversation.update', {
           conversationId,

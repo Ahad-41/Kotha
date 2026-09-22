@@ -71,7 +71,8 @@ export class AiService implements OnModuleInit {
       this.configService.get<string>('GEMINI_BASE_URL') ||
       'https://generativelanguage.googleapis.com/v1beta/openai';
     const geminiModel =
-      this.configService.get<string>('GEMINI_MODEL') || 'gemini-3-flash-preview';
+      this.configService.get<string>('GEMINI_MODEL') ||
+      'gemini-3-flash-preview';
 
     const openRouterKey = this.configService.get<string>('OPENROUTER_API_KEY');
     const openRouterBaseUrl =
@@ -452,7 +453,9 @@ Title:`;
       });
 
       const cleaned = text.replace(/["'*`:\n]/g, '').trim();
-      return cleaned.slice(0, 50) || userMessage.slice(0, 30).trim() || 'New Chat';
+      return (
+        cleaned.slice(0, 50) || userMessage.slice(0, 30).trim() || 'New Chat'
+      );
     } catch {
       return userMessage.slice(0, 30).trim() || 'New Chat';
     }
