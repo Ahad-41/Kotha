@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/app-header";
-import { StudioNavbar } from "@/components/studio-navbar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -23,7 +22,6 @@ export default function LivePage() {
   const { accessToken, user, isLoading } = useAuthBootstrap();
 
   const [modelId, setModelId] = useState<string | undefined>(undefined);
-  const [strength, setStrength] = useState(100);
   const [error, setError] = useState<string | null>(null);
   const [savedAudioId, setSavedAudioId] = useState<string | null>(null);
   const stoppingRef = useRef(false);
@@ -100,7 +98,7 @@ export default function LivePage() {
 
     try {
       await liveAudio.start();
-      await liveSession.start(selectedModel, strength);
+      await liveSession.start(selectedModel, 100);
     } catch {
       liveAudio.stop();
       setError(t("micError"));
@@ -140,17 +138,16 @@ export default function LivePage() {
   }
 
   return (
-    <div className="dark min-h-screen bg-[#050303] px-3 pt-3 pb-8 text-on-surface selection:bg-primary-container selection:text-white md:px-6">
+    <div className="min-h-screen bg-background px-3 pt-3 pb-8 text-on-surface selection:bg-primary-container selection:text-white md:px-6 transition-colors duration-300">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <AppHeader user={user} />
-        <StudioNavbar />
 
         <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
           {/* Header */}
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">{t("title")}</h1>
-              <p className="text-xs sm:text-sm text-zinc-400">{t("subtitle")}</p>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">{t("title")}</h1>
+              <p className="text-xs sm:text-sm text-muted-foreground">{t("subtitle")}</p>
             </div>
             <div className="flex items-center gap-2">
               <span
@@ -159,7 +156,7 @@ export default function LivePage() {
                     ? "bg-rose-500/10 text-rose-400 border-rose-500/30 ring-1 ring-rose-500/20"
                     : liveSession.status === "connecting"
                     ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
-                    : "bg-white/[0.04] text-zinc-400 border-white/[0.08]"
+                    : "bg-surface-container text-muted-foreground border-border"
                 }`}
               >
                 <span
@@ -177,16 +174,16 @@ export default function LivePage() {
           </div>
 
           {/* Minimalist Live Session Console */}
-          <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c0808]/90 backdrop-blur-xl shadow-2xl">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card/90 dark:bg-[#0c0808]/90 backdrop-blur-xl shadow-2xl">
             {/* Top Bar */}
-            <div className="flex h-12 items-center justify-between border-b border-white/[0.06] px-5 bg-white/[0.02]">
+            <div className="flex h-12 items-center justify-between border-b border-border px-3.5 sm:px-5 bg-surface-container-low">
               <div className="flex items-center gap-2.5">
-                <span className="text-xs font-semibold text-zinc-300">Live Voice Stream</span>
+                <span className="text-xs font-semibold text-foreground">Live Voice Stream</span>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                   WebSocket
                 </span>
               </div>
-              <div className="flex items-center gap-3 text-xs text-zinc-400">
+              <div className="flex items-center gap-3 text-xs text-muted-foreground">
                 {liveSession.stats && isLive && (
                   <span className="font-mono text-[11px] text-emerald-400 flex items-center gap-1.5">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
@@ -205,9 +202,9 @@ export default function LivePage() {
               </div>
             )}
             {liveSession.warning?.code === "SLOW_SERVER" && (
-              <div className="p-5 pb-0">
+              <div className="p-3.5 sm:p-5 pb-0">
                 <Alert variant="destructive">
-                  <AlertDescription className="flex items-center justify-between gap-2 text-xs">
+                  <AlertDescription className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                     <span>{t("warningSlowServer")}</span>
                     <Button size="sm" variant="outline" onClick={() => router.push("/studio")}>
                       {t("switchToStudio")}
@@ -217,8 +214,8 @@ export default function LivePage() {
               </div>
             )}
             {savedAudioId && (
-              <div className="p-5 pb-0">
-                <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-xs text-emerald-300">
+              <div className="p-3.5 sm:p-5 pb-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 text-xs text-emerald-300">
                   <div className="flex items-center gap-2">
                     <span>✅</span>
                     <span>{t("savedRecording")}</span>
@@ -235,17 +232,23 @@ export default function LivePage() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.06]">
+            <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-border">
               {/* Left Column: Stream Control */}
-              <div className="p-6 flex flex-col gap-6 justify-between">
+              <div className="p-4 sm:p-6 flex flex-col gap-4 sm:gap-6 justify-between">
                 <div className="space-y-4">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Label className="text-xs font-semibold text-zinc-300">{t("model")}</Label>
-                      <span className="text-[10px] text-zinc-500 font-mono">Real-time streaming</span>
+                      <Label className="text-xs font-semibold text-foreground">{t("model")}</Label>
+                      <div className="flex items-center gap-1.5">
+                        <span className="flex h-1.5 w-1.5 relative">
+                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                          <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
+                        </span>
+                        <span className="text-[10px] text-muted-foreground font-mono">Real-time streaming</span>
+                      </div>
                     </div>
                     {modelsQuery.isLoading ? (
-                      <Skeleton className="h-10 w-full rounded-xl bg-white/[0.04]" />
+                      <Skeleton className="h-10 w-full rounded-xl bg-surface-container" />
                     ) : (
                       <Select
                         items={modelItems}
@@ -255,14 +258,14 @@ export default function LivePage() {
                         }}
                         disabled={isLive}
                       >
-                        <SelectTrigger className="w-full h-10 rounded-xl border-white/10 bg-black/40 text-xs text-white">
+                        <SelectTrigger className="w-full h-10 rounded-xl border border-border bg-surface-container text-xs text-foreground">
                           <SelectValue placeholder="Select model" />
                         </SelectTrigger>
-                        <SelectContent className="rounded-xl border-white/10 bg-[#141010] text-xs">
+                        <SelectContent className="rounded-xl border border-border bg-popover text-popover-foreground text-xs">
                           {streamingModels.map((m) => (
-                            <SelectItem key={m.id} value={m.id} className="py-2 px-3 text-xs">
+                            <SelectItem key={m.id} value={m.id} className="py-2 px-3 text-xs hover:bg-surface-container">
                               <div className="flex items-center justify-between w-full gap-3">
-                                <span>{m.label}</span>
+                                <span className="text-foreground">{m.label}</span>
                                 {m.isDefault && (
                                   <span className="text-[10px] text-primary font-mono font-semibold">
                                     Recommended
@@ -274,27 +277,6 @@ export default function LivePage() {
                         </SelectContent>
                       </Select>
                     )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <Label htmlFor="live-strength" className="font-semibold text-zinc-300">
-                        {t("strength")}
-                      </Label>
-                      <span className="rounded-md bg-primary/20 px-2 py-0.5 font-mono text-xs font-bold text-primary">
-                        {strength}%
-                      </span>
-                    </div>
-                    <input
-                      id="live-strength"
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={strength}
-                      disabled={isLive}
-                      onChange={(e) => setStrength(Number(e.target.value))}
-                      className="w-full h-1.5 rounded-lg appearance-none cursor-pointer bg-white/[0.1] accent-primary"
-                    />
                   </div>
                 </div>
 
@@ -309,7 +291,7 @@ export default function LivePage() {
                       <span>{t("start")}</span>
                     </Button>
                   ) : (
-                    <div className="flex gap-2.5">
+                    <div className="flex flex-col sm:flex-row gap-2 sm:gap-2.5">
                       <Button
                         onClick={() => handleStop(true)}
                         className="flex-1 h-11 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg"
@@ -319,7 +301,7 @@ export default function LivePage() {
                       <Button
                         variant="outline"
                         onClick={() => handleStop(false)}
-                        className="h-11 rounded-xl text-xs font-semibold border-white/10 hover:bg-white/[0.06] text-zinc-400 hover:text-white"
+                        className="h-11 rounded-xl text-xs font-semibold border-border bg-surface-container hover:bg-surface-container-high text-muted-foreground hover:text-foreground"
                       >
                         ✕ {t("stopAndDiscard")}
                       </Button>
@@ -329,43 +311,51 @@ export default function LivePage() {
               </div>
 
               {/* Right Column: Minimal Visualizer / Live Telemetry */}
-              <div className="p-6 flex flex-col justify-center items-center text-center bg-white/[0.01]">
+              <div className="p-4 sm:p-6 flex flex-col justify-center items-center text-center bg-surface-container-low/50">
                 {!isLive ? (
                   <div className="flex flex-col items-center justify-center py-8">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-white/[0.03] border border-white/[0.06] text-3xl mb-3.5">
+                    <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-surface-container border border-border text-3xl mb-3.5">
                       🎙️
                     </div>
-                    <p className="text-sm font-semibold text-white">Microphone Standby</p>
-                    <p className="text-xs text-zinc-400 mt-1 max-w-xs">
+                    <p className="text-sm font-semibold text-foreground">Microphone Standby</p>
+                    <p className="text-xs text-muted-foreground mt-1 max-w-xs">
                       Press Start to stream your microphone audio with real-time neural background removal.
                     </p>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center py-6 w-full space-y-5">
-                    {/* Pulsing Audio Sphere */}
-                    <div className="relative flex items-center justify-center my-2">
+                  <div className="flex flex-col items-center justify-center py-6 w-full space-y-4">
+                    {/* Pulsing Audio Sphere & Spectrum */}
+                    <div className="relative flex items-center justify-center my-1">
                       <span className="absolute h-20 w-20 rounded-full bg-rose-500/20 animate-ping opacity-75" />
                       <span className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-600 text-white text-2xl shadow-xl shadow-rose-600/30">
                         🎙️
                       </span>
                     </div>
 
+                    <div className="flex items-center justify-center gap-1.5 h-6">
+                      <span className="w-1 bg-rose-500 rounded-full sound-bar-1" />
+                      <span className="w-1 bg-rose-400 rounded-full sound-bar-2" />
+                      <span className="w-1 bg-rose-500 rounded-full sound-bar-3" />
+                      <span className="w-1 bg-rose-400 rounded-full sound-bar-4" />
+                      <span className="w-1 bg-rose-500 rounded-full sound-bar-2" />
+                    </div>
+
                     <div className="space-y-0.5">
-                      <p className="text-sm font-bold text-white tracking-wide">Live Stream Active</p>
+                      <p className="text-sm font-bold text-foreground tracking-wide">Live Stream Active</p>
                       <p className="text-xs text-emerald-400 font-mono">Low-latency filter active</p>
                     </div>
 
                     {/* Compact Telemetry Strip */}
                     <div className="grid grid-cols-2 gap-3 w-full max-w-xs text-left pt-2">
-                      <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
-                        <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Latency</span>
-                        <span className="text-sm font-bold font-mono text-white">
+                      <div className="hover-card-lift rounded-xl border border-border bg-surface-container p-3 cursor-default">
+                        <span className="text-[10px] uppercase font-semibold text-muted-foreground block">Latency</span>
+                        <span className="text-sm font-bold font-mono text-foreground">
                           {liveSession.stats ? `${liveSession.stats.latencyMs.toFixed(1)} ms` : "--"}
                         </span>
                       </div>
-                      <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
-                        <span className="text-[10px] uppercase font-semibold text-zinc-500 block">Load</span>
-                        <span className="text-sm font-bold font-mono text-white">{loadPercent}%</span>
+                      <div className="hover-card-lift rounded-xl border border-border bg-surface-container p-3 cursor-default">
+                        <span className="text-[10px] uppercase font-semibold text-muted-foreground block">Load</span>
+                        <span className="text-sm font-bold font-mono text-foreground">{loadPercent}%</span>
                       </div>
                     </div>
                   </div>

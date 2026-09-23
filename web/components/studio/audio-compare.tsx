@@ -122,7 +122,7 @@ export function AudioCompare({ audioId, accessToken, enhancedReady }: AudioCompa
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           type="button"
           variant={track === "original" ? "default" : "outline"}
@@ -153,13 +153,13 @@ export function AudioCompare({ audioId, accessToken, enhancedReady }: AudioCompa
         </Button>
       </div>
 
-      <div ref={waveformRef} className="w-full" />
+      <div ref={waveformRef} className="w-full overflow-hidden" />
       {!originalUrl && !enhancedWavUrl && (
         <p className="text-sm text-muted-foreground">{t("notReady")}</p>
       )}
 
       {enhancedWavUrl && (
-        <div className="flex gap-2 pt-1">
+        <div className="flex flex-wrap gap-2 pt-1">
           <Button
             variant="outline"
             size="sm"

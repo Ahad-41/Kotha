@@ -163,7 +163,7 @@ export function AudioSpectrogramDemo() {
                 className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-code-sm text-xs transition-all ${
                   activeTrack === "raw"
                     ? "border border-amber-500 bg-amber-500 text-black font-semibold shadow-lg shadow-amber-500/20"
-                    : "border border-[#262626] bg-[#141113] text-neutral-300 hover:border-amber-600 hover:text-white"
+                    : "border border-border bg-surface-container text-foreground hover:border-amber-500 hover:text-amber-500"
                 }`}
                 title="Play the noisy recording"
               >
@@ -217,7 +217,7 @@ export function AudioSpectrogramDemo() {
                 <span className="inline-block h-2 w-2 rounded-full bg-primary animate-pulse" />
                 Enhanced (DPDFNet)
               </span>
-              <span className="rounded bg-primary/20 px-1.5 py-0.5 font-code-sm text-[10px] text-primary-foreground border border-primary/40 font-medium">
+              <span className="rounded bg-primary/10 px-1.5 py-0.5 font-code-sm text-[10px] text-primary border border-primary/20 font-semibold">
                 SNR: +27.4 dB
               </span>
             </div>
@@ -227,8 +227,8 @@ export function AudioSpectrogramDemo() {
                 onClick={() => togglePlay("enhanced")}
                 className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-code-sm text-xs transition-all ${
                   activeTrack === "enhanced"
-                    ? "border border-primary-container bg-primary-container text-white font-semibold shadow-lg shadow-primary/30"
-                    : "border border-primary-container/60 bg-[#141113] text-white hover:border-primary-container hover:bg-primary-container/20"
+                    ? "border border-primary bg-primary text-white font-semibold shadow-lg shadow-primary/30"
+                    : "border border-primary/40 bg-surface-container text-foreground hover:border-primary hover:bg-primary/10"
                 }`}
                 title="Play the enhanced recording"
               >
@@ -239,7 +239,7 @@ export function AudioSpectrogramDemo() {
                   </>
                 ) : (
                   <>
-                    <Play className="h-3 w-3 fill-current text-white" />
+                    <Play className="h-3 w-3 fill-current text-primary" />
                     <span>Play</span>
                   </>
                 )}

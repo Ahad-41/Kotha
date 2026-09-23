@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/app-header";
-import { StudioNavbar } from "@/components/studio-navbar";
 import { JobStatusBadge } from "@/components/job-status-badge";
 import { AudioCompare } from "@/components/studio/audio-compare";
 import { AudioRecorder } from "@/components/studio/audio-recorder";
@@ -35,7 +34,6 @@ export default function StudioPage() {
   const [mode, setMode] = useState<"upload" | "record">("upload");
   const [file, setFile] = useState<File | null>(null);
   const [modelId, setModelId] = useState<string | undefined>(undefined);
-  const [strength, setStrength] = useState(100);
   const [title, setTitle] = useState("");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -84,7 +82,7 @@ export default function StudioPage() {
     try {
       const uploaded = await api.uploadAudio(accessToken, file, {
         modelId: activeModelId || undefined,
-        strength,
+        strength: 100,
         title: title || undefined,
       });
       setResult(uploaded);
@@ -130,20 +128,19 @@ export default function StudioPage() {
   }
 
   return (
-    <div className="dark min-h-screen bg-[#050303] px-3 pt-3 pb-8 text-on-surface selection:bg-primary-container selection:text-white md:px-6">
+    <div className="min-h-screen bg-background px-3 pt-3 pb-8 text-on-surface selection:bg-primary-container selection:text-white md:px-6 transition-colors duration-300">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <AppHeader user={user} />
-        <StudioNavbar />
 
         <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6">
           {/* Header */}
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">{t("title")}</h1>
-              <p className="text-xs sm:text-sm text-zinc-400">{t("subtitle")}</p>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">{t("title")}</h1>
+              <p className="text-xs sm:text-sm text-muted-foreground">{t("subtitle")}</p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border border-white/[0.08] bg-white/[0.04]">
+              <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium border border-border bg-surface-container">
                 <span
                   className={`h-2 w-2 rounded-full ${
                     liveJob?.status === "done"
@@ -155,7 +152,7 @@ export default function StudioPage() {
                       : "bg-zinc-500"
                   }`}
                 />
-                <span className="text-zinc-300">
+                <span className="text-foreground">
                   {liveJob?.status === "done"
                     ? t("enhancedStatus")
                     : liveJob?.status === "processing"
@@ -169,33 +166,33 @@ export default function StudioPage() {
           </div>
 
           {/* Main Studio Container */}
-          <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c0808]/90 backdrop-blur-xl shadow-2xl">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card/90 dark:bg-[#0c0808]/90 backdrop-blur-xl shadow-2xl">
             {/* Top Minimal Status Header */}
-            <div className="flex h-12 shrink-0 items-center justify-between border-b border-white/[0.06] px-5 bg-white/[0.02]">
+            <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-3.5 sm:px-5 bg-surface-container-low">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-zinc-300">
+                <span className="text-xs font-semibold text-foreground">
                   {file ? file.name : mode === "record" ? "Voice Recording" : "Speech Studio"}
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-xs font-medium text-zinc-400">
-                <span className="text-[11px] font-mono text-zinc-500">
+              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                <span className="text-[11px] font-mono text-muted-foreground">
                   {modelsQuery.data?.find((m) => m.id === activeModelId)?.label ?? "AI Neural Engine"}
                 </span>
               </div>
             </div>
 
             <form onSubmit={handleSubmit}>
-              <div className="grid grid-cols-1 divide-y divide-white/[0.06] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+              <div className="grid grid-cols-1 divide-y divide-border lg:grid-cols-2 lg:divide-x lg:divide-y-0">
                 {/* Left Column: Input Controls */}
-                <div className="flex flex-col gap-5 p-6 justify-between">
+                <div className="flex flex-col gap-4 sm:gap-5 p-4 sm:p-6 justify-between">
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         {t("inputPanel")}
                       </span>
 
                       {/* Mode Toggle Switch */}
-                      <div className="flex rounded-xl bg-white/[0.04] p-1 border border-white/[0.06]">
+                      <div className="flex rounded-xl bg-surface-container p-1 border border-border">
                         <button
                           type="button"
                           disabled={Boolean(result)}
@@ -203,7 +200,7 @@ export default function StudioPage() {
                           className={`rounded-lg px-3 py-1 text-xs font-medium transition-all ${
                             mode === "upload"
                               ? "bg-primary text-white shadow-sm"
-                              : "text-zinc-400 hover:text-white"
+                              : "text-muted-foreground hover:text-foreground"
                           }`}
                         >
                           📁 {t("modeUpload")}
@@ -215,7 +212,7 @@ export default function StudioPage() {
                           className={`rounded-lg px-3 py-1 text-xs font-medium transition-all ${
                             mode === "record"
                               ? "bg-primary text-white shadow-sm"
-                              : "text-zinc-400 hover:text-white"
+                              : "text-muted-foreground hover:text-foreground"
                           }`}
                         >
                           🎙️ {t("modeRecord")}
@@ -256,33 +253,33 @@ export default function StudioPage() {
                             onDragLeave={() => setIsDragging(false)}
                             onDrop={handleDrop}
                             onClick={() => fileInputRef.current?.click()}
-                            className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-7 text-center cursor-pointer transition-all ${
+                            className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-5 sm:p-7 text-center cursor-pointer transition-all ${
                               isDragging
                                 ? "border-primary bg-primary/10 shadow-lg"
-                                : "border-white/[0.1] bg-white/[0.02] hover:border-white/[0.2] hover:bg-white/[0.04]"
+                                : "border-border bg-surface-container-low hover:border-primary/50 hover:bg-surface-container"
                             }`}
                           >
-                            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.04] text-xl mb-2.5 border border-white/[0.08]">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-container text-xl mb-2.5 border border-border">
                               ☁️
                             </div>
-                            <p className="text-xs sm:text-sm font-semibold text-white">
+                            <p className="text-xs sm:text-sm font-semibold text-foreground">
                               Drop your audio file here
                             </p>
-                            <p className="text-[11px] text-zinc-400 mt-0.5">
+                            <p className="text-[11px] text-muted-foreground mt-0.5">
                               or click to browse from device (WAV, MP3, M4A, FLAC)
                             </p>
                           </div>
                         ) : (
-                          <div className="flex items-center justify-between rounded-2xl border border-white/[0.1] bg-white/[0.04] p-3.5">
+                          <div className="flex items-center justify-between rounded-2xl border border-border bg-surface-container p-3.5">
                             <div className="flex items-center gap-3 min-w-0">
                               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/20 text-primary text-lg border border-primary/30">
                                 🎵
                               </div>
                               <div className="min-w-0">
-                                <p className="text-xs sm:text-sm font-semibold text-white truncate">
+                                <p className="text-xs sm:text-sm font-semibold text-foreground truncate">
                                   {file.name}
                                 </p>
-                                <p className="text-[11px] text-zinc-400">
+                                <p className="text-[11px] text-muted-foreground">
                                   {formatFileSize(file.size)}
                                 </p>
                               </div>
@@ -292,7 +289,7 @@ export default function StudioPage() {
                               <button
                                 type="button"
                                 onClick={() => setFile(null)}
-                                className="rounded-lg p-1.5 text-xs text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors ml-2"
+                                className="rounded-lg p-1.5 text-xs text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 transition-colors ml-2"
                                 title="Remove file"
                               >
                                 ✕
@@ -306,61 +303,37 @@ export default function StudioPage() {
                     {/* Mode = Record */}
                     {mode === "record" && <AudioRecorder onRecordingComplete={setFile} />}
 
-                    {/* Model Selector & Strength Slider in compact rows */}
-                    <div className="space-y-3 pt-1">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-zinc-300">{t("model")}</Label>
-                        {modelsQuery.isLoading ? (
-                          <Skeleton className="h-10 w-full rounded-xl bg-white/[0.04]" />
-                        ) : (
-                          <Select
-                            items={modelItems}
-                            value={activeModelId}
-                            onValueChange={(value) => setModelId(value || undefined)}
-                            disabled={Boolean(result)}
-                          >
-                            <SelectTrigger className="w-full h-10 rounded-xl border-white/10 bg-black/40 text-xs text-white">
-                              <SelectValue placeholder="Select model" />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-xl border-white/10 bg-[#141010] text-xs">
-                              {modelsQuery.data?.map((m) => (
-                                <SelectItem key={m.id} value={m.id} className="text-xs py-2 px-3">
-                                  <div className="flex items-center justify-between w-full gap-2">
-                                    <span>{m.label}</span>
-                                    {m.isDefault && (
-                                      <span className="text-[10px] text-primary font-mono font-semibold">
-                                        Recommended
-                                      </span>
-                                    )}
-                                  </div>
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <Label htmlFor="strength" className="font-semibold text-zinc-300">
-                            {t("strength")}
-                          </Label>
-                          <span className="rounded-md bg-primary/20 px-2 py-0.5 font-mono text-xs font-bold text-primary">
-                            {strength}%
-                          </span>
-                        </div>
-
-                        <input
-                          id="strength"
-                          type="range"
-                          min={0}
-                          max={100}
-                          value={strength}
+                    {/* Model Selector */}
+                    <div className="space-y-1.5 pt-1">
+                      <Label className="text-xs font-semibold text-foreground">{t("model")}</Label>
+                      {modelsQuery.isLoading ? (
+                        <Skeleton className="h-10 w-full rounded-xl bg-surface-container" />
+                      ) : (
+                        <Select
+                          items={modelItems}
+                          value={activeModelId}
+                          onValueChange={(value) => setModelId(value || undefined)}
                           disabled={Boolean(result)}
-                          onChange={(event) => setStrength(Number(event.target.value))}
-                          className="w-full h-1.5 rounded-lg appearance-none cursor-pointer bg-white/[0.1] accent-primary"
-                        />
-                      </div>
+                        >
+                          <SelectTrigger className="w-full h-10 rounded-xl border border-border bg-surface-container text-xs text-foreground">
+                            <SelectValue placeholder="Select model" />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl border border-border bg-popover text-popover-foreground text-xs">
+                            {modelsQuery.data?.map((m) => (
+                              <SelectItem key={m.id} value={m.id} className="text-xs py-2 px-3 hover:bg-surface-container">
+                                <div className="flex items-center justify-between w-full gap-2">
+                                  <span className="text-foreground">{m.label}</span>
+                                  {m.isDefault && (
+                                    <span className="text-[10px] text-primary font-mono font-semibold">
+                                      Recommended
+                                    </span>
+                                  )}
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
                     </div>
                   </div>
 
@@ -387,30 +360,30 @@ export default function StudioPage() {
                 </div>
 
                 {/* Right Column: Comparison & Results Panel */}
-                <div className="flex flex-col gap-5 p-6 bg-white/[0.01]">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+                <div className="flex flex-col gap-4 sm:gap-5 p-4 sm:p-6 bg-surface-container-low/50">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     {t("outputPanel")}
                   </span>
 
                   {!result || !liveJob ? (
                     <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.04] text-xl mb-3 border border-white/[0.08]">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-container text-xl mb-3 border border-border">
                         🎧
                       </div>
-                      <p className="text-sm font-semibold text-white">{t("awaitingInput")}</p>
-                      <p className="text-xs text-zinc-400 mt-1 max-w-xs">
+                      <p className="text-sm font-semibold text-foreground">{t("awaitingInput")}</p>
+                      <p className="text-xs text-muted-foreground mt-1 max-w-xs">
                         Enhance any audio recording to compare the original and noise-suppressed speech side-by-side.
                       </p>
                     </div>
                   ) : (
                     <div className="flex flex-1 flex-col gap-5">
                       {/* Processing Status & Progress */}
-                      <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4 space-y-3">
+                      <div className="rounded-2xl border border-border bg-surface-container p-4 space-y-3">
                         <div className="flex items-center justify-between text-xs">
                           <JobStatusBadge status={liveJob.status} />
                           {liveJob.rtf !== null && (
-                            <span className="font-mono text-[11px] text-zinc-400">
-                              {t("rtf")}: <strong className="text-white">{liveJob.rtf.toFixed(3)}</strong>
+                            <span className="font-mono text-[11px] text-muted-foreground">
+                              {t("rtf")}: <strong className="text-foreground">{liveJob.rtf.toFixed(3)}</strong>
                             </span>
                           )}
                         </div>
@@ -419,7 +392,7 @@ export default function StudioPage() {
                           value={
                             liveJob.status === "done" ? 100 : liveJob.status === "processing" ? 65 : 25
                           }
-                          className="h-2 rounded-full bg-white/[0.06]"
+                          className="h-2 rounded-full bg-surface-container-high"
                         />
 
                         {liveJob.status === "failed" && liveJob.error && (
@@ -442,7 +415,7 @@ export default function StudioPage() {
                         variant="outline"
                         type="button"
                         onClick={handleReset}
-                        className="w-full h-10 rounded-xl border-white/10 hover:bg-white/[0.06] text-xs font-semibold"
+                        className="w-full h-10 rounded-xl border-border bg-surface-container hover:bg-surface-container-high text-foreground text-xs font-semibold"
                       >
                         {t("uploadAnother")}
                       </Button>
@@ -453,10 +426,10 @@ export default function StudioPage() {
 
               {/* Bottom Footer Info */}
               {result && liveJob && (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] px-6 py-3 text-xs text-zinc-400 bg-white/[0.02]">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 sm:px-6 py-3 text-xs text-muted-foreground bg-surface-container-low">
                   <span>
                     {t("engine")}:{" "}
-                    <span className="text-white font-medium">
+                    <span className="text-foreground font-medium">
                       {modelsQuery.data?.find((m) => m.id === result.job.modelId)?.label ??
                         result.job.modelId}
                     </span>
@@ -464,7 +437,7 @@ export default function StudioPage() {
                   {liveJob.processingMs !== null && (
                     <span>
                       {t("processingMs")}:{" "}
-                      <span className="text-white font-medium">{liveJob.processingMs} ms</span>
+                      <span className="text-foreground font-medium">{liveJob.processingMs} ms</span>
                     </span>
                   )}
                 </div>

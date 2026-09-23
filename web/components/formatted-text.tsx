@@ -14,7 +14,7 @@ export function FormattedText({ text, className = "" }: FormattedTextProps) {
   const blocks = parseMarkdownBlocks(text);
 
   return (
-    <div className={`space-y-2.5 text-xs sm:text-sm leading-relaxed text-neutral-200 ${className}`}>
+    <div className={`space-y-2.5 text-xs sm:text-sm leading-relaxed text-foreground ${className}`}>
       {blocks.map((block, idx) => {
         switch (block.type) {
           case "code_block":
@@ -28,20 +28,20 @@ export function FormattedText({ text, className = "" }: FormattedTextProps) {
           case "heading":
             if (block.level === 1) {
               return (
-                <h2 key={idx} className="font-headline-sm text-base sm:text-lg font-bold text-white mt-4 mb-2 first:mt-0">
+                <h2 key={idx} className="font-headline-sm text-base sm:text-lg font-bold text-foreground mt-4 mb-2 first:mt-0">
                   <InlineFormatted text={block.content} />
                 </h2>
               );
             }
             if (block.level === 2) {
               return (
-                <h3 key={idx} className="font-headline-sm text-sm sm:text-base font-bold text-white mt-3.5 mb-1.5 first:mt-0">
+                <h3 key={idx} className="font-headline-sm text-sm sm:text-base font-bold text-foreground mt-3.5 mb-1.5 first:mt-0">
                   <InlineFormatted text={block.content} />
                 </h3>
               );
             }
             return (
-              <h4 key={idx} className="font-headline-sm text-xs sm:text-sm font-semibold text-white mt-3 mb-1 first:mt-0">
+              <h4 key={idx} className="font-headline-sm text-xs sm:text-sm font-semibold text-foreground mt-3 mb-1 first:mt-0">
                 <InlineFormatted text={block.content} />
               </h4>
             );
@@ -77,13 +77,13 @@ export function FormattedText({ text, className = "" }: FormattedTextProps) {
             return (
               <blockquote
                 key={idx}
-                className="border-l-2 border-primary/60 bg-[#160d0f]/60 pl-3 py-1 my-2 rounded-r italic text-neutral-300 text-xs sm:text-sm"
+                className="border-l-2 border-primary bg-surface-container-low pl-3 py-1 my-2 rounded-r italic text-on-surface-variant text-xs sm:text-sm"
               >
                 <InlineFormatted text={block.content} />
               </blockquote>
             );
           case "hr":
-            return <hr key={idx} className="my-3 border-[#262626]" />;
+            return <hr key={idx} className="my-3 border-border" />;
           case "paragraph":
           default:
             return (
@@ -111,20 +111,20 @@ function CodeBlock({ code, language }: { code: string; language?: string }) {
   }
 
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-[#262626] bg-[#0d0b0c] shadow-lg">
-      <div className="flex items-center justify-between border-b border-[#1f1f24] bg-[#141113] px-3.5 py-1.5 text-xs text-neutral-400">
-        <span className="font-code-sm text-[11px] font-medium uppercase tracking-wider text-neutral-300">
+    <div className="my-3 overflow-hidden rounded-xl border border-border bg-surface-container-lowest shadow-md">
+      <div className="flex items-center justify-between border-b border-border bg-surface-container-low px-3.5 py-1.5 text-xs text-muted-foreground">
+        <span className="font-code-sm text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
           {language || "code"}
         </span>
         <button
           type="button"
           onClick={handleCopy}
-          className="flex items-center gap-1.5 rounded px-2 py-0.5 text-[11px] font-medium text-neutral-400 hover:bg-[#221c1f] hover:text-white transition-colors"
+          className="flex items-center gap-1.5 rounded px-2 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-surface-container hover:text-foreground transition-colors"
         >
           {copied ? (
             <>
-              <Check className="h-3 w-3 text-emerald-400" />
-              <span className="text-emerald-400">Copied</span>
+              <Check className="h-3 w-3 text-emerald-500" />
+              <span className="text-emerald-500">Copied</span>
             </>
           ) : (
             <>
@@ -134,7 +134,7 @@ function CodeBlock({ code, language }: { code: string; language?: string }) {
           )}
         </button>
       </div>
-      <pre className="overflow-x-auto p-3.5 font-code-md text-xs sm:text-sm text-neutral-200 leading-relaxed">
+      <pre className="overflow-x-auto p-3.5 font-code-md text-xs sm:text-sm text-foreground leading-relaxed">
         <code>{code}</code>
       </pre>
     </div>
@@ -173,7 +173,7 @@ function InlineSpan({ text }: { text: string }) {
           return (
             <code
               key={i}
-              className="rounded border border-[#332c30] bg-[#1c181b] px-1.5 py-0.5 font-code-sm text-[12px] font-medium text-neutral-200"
+              className="rounded border border-border bg-surface-container px-1.5 py-0.5 font-code-sm text-[12px] font-medium text-foreground"
             >
               {content}
             </code>
@@ -183,7 +183,7 @@ function InlineSpan({ text }: { text: string }) {
         if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
           const content = part.slice(2, -2);
           return (
-            <strong key={i} className="font-semibold text-white">
+            <strong key={i} className="font-semibold text-foreground">
               {content}
             </strong>
           );
@@ -192,7 +192,7 @@ function InlineSpan({ text }: { text: string }) {
         if (part.startsWith("*") && part.endsWith("*") && part.length >= 2) {
           const content = part.slice(1, -1);
           return (
-            <em key={i} className="italic text-neutral-300">
+            <em key={i} className="italic text-on-surface-variant">
               {content}
             </em>
           );

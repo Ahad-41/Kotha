@@ -217,7 +217,7 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="dark min-h-screen bg-[#050303] px-3 pt-3 pb-8 text-on-surface selection:bg-primary-container selection:text-white md:px-6">
+    <div className="min-h-screen bg-background px-3 pt-3 pb-8 text-on-surface selection:bg-primary-container selection:text-white md:px-6 transition-colors duration-300">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <AppHeader user={user} />
 
@@ -225,10 +225,10 @@ export default function SettingsPage() {
           {/* Page Title & Status */}
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-white">
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 {t("title")}
               </h1>
-              <p className="text-xs text-zinc-400 sm:text-sm">
+              <p className="text-xs text-muted-foreground sm:text-sm">
                 {t("subtitle")}
               </p>
             </div>
@@ -258,7 +258,7 @@ export default function SettingsPage() {
             <aside className="w-full shrink-0 lg:w-60">
               <nav
                 aria-label="Settings Categories"
-                className="flex overflow-x-auto gap-1.5 p-1 rounded-2xl border border-white/[0.08] bg-[#0c0808]/90 backdrop-blur-xl lg:flex-col lg:p-2"
+                className="flex overflow-x-auto no-scrollbar gap-1.5 p-1 rounded-2xl border border-border bg-card/80 dark:bg-[#0c0808]/90 backdrop-blur-xl lg:flex-col lg:p-2"
               >
                 {tabs.map((tab) => {
                   const Icon = tab.icon;
@@ -270,14 +270,14 @@ export default function SettingsPage() {
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all shrink-0 text-left ${
+                      className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-medium transition-all duration-200 shrink-0 text-left hover:scale-[1.02] active:scale-[0.98] ${
                         isActive
                           ? isDanger
-                            ? "bg-rose-500/15 text-rose-300 font-semibold border border-rose-500/20"
-                            : "bg-white/[0.12] text-white font-semibold shadow-sm border border-white/[0.1]"
+                            ? "bg-rose-500/15 text-rose-600 dark:text-rose-300 font-semibold border border-rose-500/20 shadow-sm"
+                            : "bg-primary/10 text-primary dark:bg-white/[0.12] dark:text-white font-semibold shadow-md border border-primary/20 dark:border-white/[0.1] pl-4"
                           : isDanger
-                          ? "text-rose-400/80 hover:bg-rose-500/10 hover:text-rose-300"
-                          : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+                          ? "text-rose-500 hover:bg-rose-500/10 hover:text-rose-600 dark:text-rose-400/80 dark:hover:text-rose-300"
+                          : "text-muted-foreground hover:text-foreground hover:bg-surface-container"
                       }`}
                     >
                       <Icon
@@ -288,7 +288,7 @@ export default function SettingsPage() {
                               : "text-primary"
                             : isDanger
                             ? "text-rose-400/80"
-                            : "text-zinc-400"
+                            : "text-muted-foreground"
                         }`}
                       />
                       <span>{tab.label}</span>
@@ -300,15 +300,15 @@ export default function SettingsPage() {
 
             {/* Right Settings Content Panel */}
             <div className="flex-1 min-w-0">
-              <div className="rounded-2xl border border-white/[0.08] bg-[#0c0808]/90 backdrop-blur-xl p-6 sm:p-8 shadow-2xl space-y-6">
+              <div className="rounded-2xl border border-border bg-card/80 dark:bg-[#0c0808]/90 backdrop-blur-xl p-4 sm:p-6 md:p-8 shadow-2xl space-y-6">
                 {/* 1. Profile & Account */}
                 {activeTab === "profile" && (
                   <div className="space-y-6 animate-in fade-in duration-150">
-                    <div className="border-b border-white/[0.06] pb-4">
-                      <h2 className="text-base font-semibold text-white">
+                    <div className="border-b border-border pb-4">
+                      <h2 className="text-base font-semibold text-foreground">
                         {t("profile")}
                       </h2>
-                      <p className="text-xs text-zinc-400 mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Manage your public profile identity and contact information.
                       </p>
                     </div>
@@ -316,7 +316,7 @@ export default function SettingsPage() {
                     {/* Avatar Upload */}
                     <div className="flex flex-col sm:flex-row sm:items-center gap-5">
                       <div className="relative group w-20 h-20 shrink-0">
-                        <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-primary/20 text-2xl font-bold text-white ring-2 ring-white/[0.1] group-hover:ring-primary/50 transition-all">
+                        <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-primary/10 text-2xl font-bold text-primary ring-2 ring-border group-hover:ring-primary/50 transition-all">
                           {user.avatarUrl && !avatarError ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
@@ -350,10 +350,10 @@ export default function SettingsPage() {
                       </div>
 
                       <div className="space-y-1.5">
-                        <h3 className="text-sm font-semibold text-white">
+                        <h3 className="text-sm font-semibold text-foreground">
                           {t("avatar")}
                         </h3>
-                        <p className="text-xs text-zinc-400 max-w-md">
+                        <p className="text-xs text-muted-foreground max-w-md">
                           PNG, JPEG, or WebP up to 5MB. Click the avatar or button to upload.
                         </p>
                         <Button
@@ -364,12 +364,12 @@ export default function SettingsPage() {
                           onClick={() =>
                             document.getElementById("avatar-upload")?.click()
                           }
-                          className="h-8 text-xs font-medium rounded-xl border-white/[0.1] bg-white/[0.04] hover:bg-white/[0.08]"
+                          className="h-8 text-xs font-medium rounded-xl border-border bg-surface-container hover:bg-surface-container-high text-foreground"
                         >
                           {avatarMutation.isPending ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
                           ) : (
-                            <Camera className="w-3.5 h-3.5 mr-1.5 text-zinc-400" />
+                            <Camera className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
                           )}
                           <span>{t("changeAvatar")}</span>
                         </Button>
@@ -379,7 +379,7 @@ export default function SettingsPage() {
                     <div className="grid grid-cols-1 gap-5 pt-2 sm:grid-cols-2">
                       {/* Name */}
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-medium text-zinc-300">
+                        <Label className="text-xs font-medium text-foreground">
                           Full Name
                         </Label>
                         <input
@@ -387,13 +387,13 @@ export default function SettingsPage() {
                           value={nameInput}
                           onChange={(e) => setNameInput(e.target.value)}
                           placeholder="Your Name"
-                          className="w-full rounded-xl border border-white/[0.1] bg-white/[0.03] px-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary/50 transition-all"
+                          className="w-full rounded-xl border border-border bg-surface-container px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary/50 transition-all"
                         />
                       </div>
 
                       {/* Phone */}
                       <div className="space-y-1.5">
-                        <Label className="text-xs font-medium text-zinc-300">
+                        <Label className="text-xs font-medium text-foreground">
                           {t("phone")}
                         </Label>
                         <div className="relative">
@@ -402,16 +402,16 @@ export default function SettingsPage() {
                             value={phoneInput}
                             onChange={(e) => setPhoneInput(e.target.value)}
                             placeholder={t("phonePlaceholder")}
-                            className="w-full rounded-xl border border-white/[0.1] bg-white/[0.03] pl-9 pr-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary/50 transition-all"
+                            className="w-full rounded-xl border border-border bg-surface-container pl-9 pr-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary/50 transition-all"
                           />
-                          <Phone className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
+                          <Phone className="w-4 h-4 text-muted-foreground absolute left-3 top-3" />
                         </div>
                       </div>
                     </div>
 
                     {/* Email (Read-only) */}
                     <div className="space-y-1.5">
-                      <Label className="text-xs font-medium text-zinc-300">
+                      <Label className="text-xs font-medium text-foreground">
                         {t("email")}
                       </Label>
                       <div className="relative max-w-md">
@@ -419,21 +419,21 @@ export default function SettingsPage() {
                           type="email"
                           readOnly
                           value={user.email}
-                          className="w-full rounded-xl border border-white/[0.06] bg-white/[0.02] pl-9 pr-24 py-2.5 text-sm text-zinc-300 cursor-not-allowed"
+                          className="w-full rounded-xl border border-border bg-surface-container-low pl-9 pr-24 py-2.5 text-sm text-muted-foreground cursor-not-allowed"
                         />
-                        <Mail className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
-                        <span className="absolute right-3 top-2.5 text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                        <Mail className="w-4 h-4 text-muted-foreground absolute left-3 top-3" />
+                        <span className="absolute right-3 top-2.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                           Primary
                         </span>
                       </div>
-                      <p className="text-[11px] text-zinc-500">
+                      <p className="text-[11px] text-muted-foreground">
                         Email is bound to your account credentials.
                       </p>
                     </div>
 
                     {/* Save Button for Profile Changes */}
                     {isProfileChanged && (
-                      <div className="pt-3 border-t border-white/[0.06] flex items-center justify-end">
+                      <div className="pt-3 border-t border-border flex items-center justify-end">
                         <Button
                           onClick={handleSaveProfile}
                           disabled={updateMutation.isPending}
@@ -454,18 +454,18 @@ export default function SettingsPage() {
                 {/* 2. Preferences & Theme */}
                 {activeTab === "preferences" && (
                   <div className="space-y-6 animate-in fade-in duration-150">
-                    <div className="border-b border-white/[0.06] pb-4">
-                      <h2 className="text-base font-semibold text-white">
+                    <div className="border-b border-border pb-4">
+                      <h2 className="text-base font-semibold text-foreground">
                         Preferences
                       </h2>
-                      <p className="text-xs text-zinc-400 mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Customize language and interface appearance.
                       </p>
                     </div>
 
                     {/* Language Selection */}
                     <div className="space-y-2.5">
-                      <Label className="text-xs font-medium text-zinc-300">
+                      <Label className="text-xs font-medium text-foreground">
                         {t("language")}
                       </Label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-md">
@@ -478,14 +478,14 @@ export default function SettingsPage() {
                               key={code}
                               type="button"
                               onClick={() => handleLanguageChange(code)}
-                              className={`flex items-center justify-between p-3 rounded-xl border text-xs font-medium transition-all ${
+                              className={`hover-card-lift flex items-center justify-between p-3 rounded-xl border text-xs font-medium active:scale-[0.97] transition-all ${
                                 isSelected
-                                  ? "border-primary/50 bg-primary/10 text-white font-semibold ring-1 ring-primary/40"
-                                  : "border-white/[0.08] bg-white/[0.02] text-zinc-400 hover:text-white hover:bg-white/[0.05]"
+                                  ? "border-primary bg-primary/10 text-primary dark:text-white font-semibold ring-1 ring-primary/40 shadow-sm"
+                                  : "border-border bg-surface-container text-muted-foreground hover:text-foreground hover:bg-surface-container-high"
                               }`}
                             >
                               <div className="flex items-center gap-2.5">
-                                <Globe className={`w-4 h-4 ${isSelected ? "text-primary" : "text-zinc-500"}`} />
+                                <Globe className={`w-4 h-4 ${isSelected ? "text-primary" : "text-muted-foreground"}`} />
                                 <span>{title}</span>
                               </div>
                               {isSelected && <Check className="w-4 h-4 text-primary" />}
@@ -497,7 +497,7 @@ export default function SettingsPage() {
 
                     {/* Theme Mode */}
                     <div className="space-y-2.5 pt-2">
-                      <Label className="text-xs font-medium text-zinc-300">
+                      <Label className="text-xs font-medium text-foreground">
                         {t("theme")}
                       </Label>
                       <div className="grid grid-cols-3 gap-3 max-w-md">
@@ -510,13 +510,13 @@ export default function SettingsPage() {
                               key={item.id}
                               type="button"
                               onClick={() => setTheme(item.id)}
-                              className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-medium transition-all gap-2 ${
+                              className={`hover-card-lift flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-medium gap-2 active:scale-[0.97] transition-all ${
                                 isSelected
-                                  ? "border-primary/50 bg-primary/10 text-white font-semibold ring-1 ring-primary/40 shadow-sm"
-                                  : "border-white/[0.08] bg-white/[0.02] text-zinc-400 hover:text-white hover:bg-white/[0.05]"
+                                  ? "border-primary bg-primary/10 text-primary dark:text-white font-semibold ring-1 ring-primary/40 shadow-sm"
+                                  : "border-border bg-surface-container text-muted-foreground hover:text-foreground hover:bg-surface-container-high"
                               }`}
                             >
-                              <Icon className={`w-5 h-5 ${isSelected ? "text-primary" : "text-zinc-500"}`} />
+                              <Icon className={`w-5 h-5 ${isSelected ? "text-primary" : "text-muted-foreground"}`} />
                               <span>{t(item.labelKey)}</span>
                             </button>
                           );
@@ -529,22 +529,22 @@ export default function SettingsPage() {
                 {/* 3. Speech AI Model */}
                 {activeTab === "ai" && (
                   <div className="space-y-6 animate-in fade-in duration-150">
-                    <div className="border-b border-white/[0.06] pb-4">
-                      <h2 className="text-base font-semibold text-white">
+                    <div className="border-b border-border pb-4">
+                      <h2 className="text-base font-semibold text-foreground">
                         Speech AI Engine
                       </h2>
-                      <p className="text-xs text-zinc-400 mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Select default neural network model for voice denoising and enhancement.
                       </p>
                     </div>
 
                     <div className="space-y-3 max-w-lg">
-                      <Label className="text-xs font-medium text-zinc-300">
+                      <Label className="text-xs font-medium text-foreground">
                         {t("defaultModel")}
                       </Label>
 
                       {modelsQuery.isLoading ? (
-                        <Skeleton className="h-11 w-full rounded-xl bg-white/[0.05]" />
+                        <Skeleton className="h-11 w-full rounded-xl bg-surface-container" />
                       ) : modelsQuery.isError ? (
                         <Alert variant="destructive">
                           <AlertDescription className="flex items-center justify-between gap-3 text-xs">
@@ -568,14 +568,14 @@ export default function SettingsPage() {
                               if (val) handleModelChange(val);
                             }}
                           >
-                            <SelectTrigger className="w-full h-11 rounded-xl border border-white/[0.1] bg-black/40 px-3.5 text-xs text-white hover:border-white/20 focus:border-primary">
+                            <SelectTrigger className="w-full h-11 rounded-xl border border-border bg-surface-container px-3.5 text-xs text-foreground hover:border-primary/50 focus:border-primary">
                               <SelectValue placeholder={t("chooseModel")} />
                             </SelectTrigger>
-                            <SelectContent className="rounded-xl border border-white/[0.1] bg-[#141113] text-white shadow-2xl">
+                            <SelectContent className="rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl">
                               {modelsQuery.data?.map((m) => (
-                                <SelectItem key={m.id} value={m.id} className="py-2.5 px-3 text-xs cursor-pointer focus:bg-white/[0.08]">
+                                <SelectItem key={m.id} value={m.id} className="py-2.5 px-3 text-xs cursor-pointer hover:bg-surface-container">
                                   <div className="flex items-center justify-between w-full gap-4">
-                                    <span className="font-semibold text-white">{m.label}</span>
+                                    <span className="font-semibold text-foreground">{m.label}</span>
                                     <div className="flex items-center gap-2">
                                       {m.isDefault && (
                                         <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-primary/20 text-primary font-semibold">
@@ -583,7 +583,7 @@ export default function SettingsPage() {
                                         </span>
                                       )}
                                       {m.avgRtf !== null && (
-                                        <span className="text-[10px] text-zinc-400 font-mono">
+                                        <span className="text-[10px] text-muted-foreground font-mono">
                                           {Number(m.avgRtf).toFixed(2)}x RTF
                                         </span>
                                       )}
@@ -595,15 +595,15 @@ export default function SettingsPage() {
                           </Select>
 
                           {selectedModel && (
-                            <div className="flex items-center justify-between p-3 rounded-xl border border-white/[0.06] bg-white/[0.02] text-xs">
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 p-3 rounded-xl border border-border bg-surface-container-low text-xs">
                               <div className="flex items-center gap-2">
                                 <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                                <span className="text-zinc-300 font-medium">{selectedModel.label}</span>
+                                <span className="text-foreground font-medium">{selectedModel.label}</span>
                                 {selectedModel.isDefault && (
-                                  <span className="text-[10px] text-zinc-500 font-mono">(System Recommended)</span>
+                                  <span className="text-[10px] text-muted-foreground font-mono">(System Recommended)</span>
                                 )}
                               </div>
-                              <div className="flex items-center gap-3 text-zinc-400 font-mono text-[11px]">
+                              <div className="flex items-center gap-3 text-muted-foreground font-mono text-[11px]">
                                 {selectedModel.avgRtf !== null && (
                                   <span>RTF: {Number(selectedModel.avgRtf).toFixed(3)}</span>
                                 )}
@@ -617,7 +617,7 @@ export default function SettingsPage() {
                         </div>
                       )}
 
-                      <p className="text-xs text-zinc-400 leading-relaxed">
+                      <p className="text-xs text-muted-foreground leading-relaxed">
                         This model will be pre-selected when starting a new enhancement job in Studio or starting a live real-time microphone stream.
                       </p>
                     </div>
@@ -627,11 +627,11 @@ export default function SettingsPage() {
                 {/* 4. Privacy & Safety */}
                 {activeTab === "privacy" && (
                   <div className="space-y-6 animate-in fade-in duration-150">
-                    <div className="border-b border-white/[0.06] pb-4">
-                      <h2 className="text-base font-semibold text-white">
+                    <div className="border-b border-border pb-4">
+                      <h2 className="text-base font-semibold text-foreground">
                         {t("privacy")}
                       </h2>
-                      <p className="text-xs text-zinc-400 mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         {t("privacyDescription")}
                       </p>
                     </div>
@@ -643,15 +643,15 @@ export default function SettingsPage() {
                           onClick={() => handlePrivacyChange("everyone")}
                           className={`flex items-start justify-between p-4 rounded-xl border text-left transition-all ${
                             user.messagePermission === "everyone"
-                              ? "border-primary/50 bg-primary/10 text-white ring-1 ring-primary/40"
-                              : "border-white/[0.08] bg-white/[0.02] text-zinc-400 hover:text-white hover:bg-white/[0.05]"
+                              ? "border-primary bg-primary/10 text-primary dark:text-white ring-1 ring-primary/40 shadow-sm"
+                              : "border-border bg-surface-container text-muted-foreground hover:text-foreground hover:bg-surface-container-high"
                           }`}
                         >
                           <div className="space-y-1">
-                            <span className="text-xs font-semibold text-white block">
+                            <span className="text-xs font-semibold text-foreground block">
                               {t("privacyEveryone")}
                             </span>
-                            <span className="text-[11px] text-zinc-400 block">
+                            <span className="text-[11px] text-muted-foreground block">
                               Anyone on Kotha can find you and start a conversation with you.
                             </span>
                           </div>
@@ -665,15 +665,15 @@ export default function SettingsPage() {
                           onClick={() => handlePrivacyChange("nobody")}
                           className={`flex items-start justify-between p-4 rounded-xl border text-left transition-all ${
                             user.messagePermission === "nobody"
-                              ? "border-primary/50 bg-primary/10 text-white ring-1 ring-primary/40"
-                              : "border-white/[0.08] bg-white/[0.02] text-zinc-400 hover:text-white hover:bg-white/[0.05]"
+                              ? "border-primary bg-primary/10 text-primary dark:text-white ring-1 ring-primary/40 shadow-sm"
+                              : "border-border bg-surface-container text-muted-foreground hover:text-foreground hover:bg-surface-container-high"
                           }`}
                         >
                           <div className="space-y-1">
-                            <span className="text-xs font-semibold text-white block">
+                            <span className="text-xs font-semibold text-foreground block">
                               {t("privacyNobody")}
                             </span>
-                            <span className="text-[11px] text-zinc-400 block">
+                            <span className="text-[11px] text-muted-foreground block">
                               Nobody new can initiate chats with you. Existing chats remain active.
                             </span>
                           </div>
@@ -690,22 +690,22 @@ export default function SettingsPage() {
                 {activeTab === "danger" && (
                   <div className="space-y-6 animate-in fade-in duration-150">
                     <div className="border-b border-rose-500/20 pb-4">
-                      <h2 className="text-base font-semibold text-rose-400">
+                      <h2 className="text-base font-semibold text-rose-500 dark:text-rose-400">
                         {t("dangerZone")}
                       </h2>
-                      <p className="text-xs text-rose-400/80 mt-0.5">
+                      <p className="text-xs text-rose-600/80 dark:text-rose-400/80 mt-0.5">
                         Irreversible actions that affect your entire account data.
                       </p>
                     </div>
 
                     <div className="rounded-xl border border-rose-500/20 bg-rose-500/[0.05] p-5 space-y-4">
                       <div className="flex items-start gap-3">
-                        <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                        <AlertTriangle className="w-5 h-5 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
                         <div className="space-y-1">
-                          <h3 className="text-xs font-bold text-rose-300">
+                          <h3 className="text-xs font-bold text-rose-600 dark:text-rose-300">
                             {t("deleteAccount")}
                           </h3>
-                          <p className="text-xs text-rose-300/80 leading-relaxed">
+                          <p className="text-xs text-rose-600/90 dark:text-rose-300/80 leading-relaxed">
                             {t("deleteConfirmBody")}
                           </p>
                         </div>

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 
 export interface ConfirmModalProps {
@@ -30,11 +31,19 @@ export function ConfirmModal({
   icon,
   isLoading = false,
 }: ConfirmModalProps) {
+  const [mounted, setMounted] = useState(false);
   const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const actionBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
     if (!isOpen) return;
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
 
     // Focus cancel button or action button for safe keyboard navigation
     if (showCancel) {
@@ -50,10 +59,13 @@ export function ConfirmModal({
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
   }, [isOpen, isLoading, onClose, showCancel]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !mounted) return null;
 
   const isDanger = variant === "danger";
   const isWarning = variant === "warning";
@@ -88,9 +100,9 @@ export function ConfirmModal({
     </div>
   );
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-md p-4 animate-in fade-in duration-150"
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in duration-150"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isLoading) {
           onClose();
@@ -100,22 +112,22 @@ export function ConfirmModal({
       aria-modal="true"
       aria-labelledby="confirm-modal-title"
     >
-      <div className="relative w-full max-w-md rounded-2xl border border-white/10 bg-[#0e0909] p-6 shadow-2xl shadow-black/80 space-y-5 animate-in zoom-in-95 duration-150">
+      <div className="relative w-full max-w-md my-auto max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150">
         <div className="flex items-start gap-4">
           <div className="shrink-0">{icon ?? defaultIcon}</div>
           <div className="flex-1 min-w-0 space-y-1.5">
-            <h3 id="confirm-modal-title" className="text-base font-semibold text-white leading-snug">
+            <h3 id="confirm-modal-title" className="text-base font-semibold text-foreground leading-snug">
               {title}
             </h3>
             {description && (
-              <div className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+              <div className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
                 {description}
               </div>
             )}
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-white/[0.06]">
+        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border">
           {showCancel && (
             <Button
               ref={cancelBtnRef}
@@ -124,7 +136,7 @@ export function ConfirmModal({
               size="sm"
               onClick={onClose}
               disabled={isLoading}
-              className="h-9 px-4 rounded-xl text-xs font-medium text-zinc-300 hover:text-white hover:bg-white/10"
+              className="h-9 px-4 rounded-xl text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-surface-container"
             >
               {cancelText}
             </Button>
@@ -161,6 +173,7 @@ export function ConfirmModal({
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

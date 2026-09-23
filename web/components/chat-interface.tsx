@@ -46,8 +46,8 @@ function VoiceMessagePlayer({
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      <audio controls src={audioSrc} className="h-8 w-48 sm:w-60" />
+    <div className="flex flex-col gap-1 w-full max-w-[240px]">
+      <audio controls src={audioSrc} className="h-8 w-full max-w-[240px]" />
       {isEnhanced && (
         <span className="text-[10px] font-semibold text-primary flex items-center gap-1">
           ✨ DPDFNet Cleaned
@@ -67,6 +67,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
   const [activeConversationId, setActiveConversationId] = useState<string | null>(
     initialConversationId ?? null,
   );
+  const [isMobile, setIsMobile] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
     if (typeof window === "undefined") return 300;
@@ -86,6 +87,15 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
   const [isDraggingSidebar, setIsDraggingSidebar] = useState<boolean>(false);
   const isResizingRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function checkMobile() {
+      setIsMobile(window.innerWidth < 768);
+    }
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
 
   const [filterQuery, setFilterQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -580,9 +590,14 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
   function handleSelectConversation(convId: string) {
     setActiveConversationId(convId);
     window.history.pushState(null, "", `/chat/${convId}`);
-    if (typeof window !== "undefined" && window.innerWidth < 768) {
+    if (isMobile) {
       setSidebarOpen(false);
     }
+  }
+
+  function handleBackToList() {
+    setActiveConversationId(null);
+    window.history.pushState(null, "", "/chat");
   }
 
   if (isLoading || !accessToken) {
@@ -594,37 +609,45 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
   }
 
   return (
-    <div className="dark h-screen overflow-hidden flex flex-col bg-[#050303] text-on-surface selection:bg-primary-container selection:text-white">
+    <div className="h-[100dvh] overflow-hidden flex flex-col bg-background text-on-surface selection:bg-primary-container selection:text-white transition-colors duration-300">
       {/* Top Application Navigation */}
-      <div className="shrink-0 px-3 pt-3 md:px-6">
+      <div className="shrink-0 px-3 pt-3 md:px-6 relative z-40">
         <AppHeader user={user} />
       </div>
 
       {/* Main Split Chat Canvas */}
-      <div className="flex-1 flex min-h-0 px-3 py-3 md:px-6">
+      <div className="flex-1 flex min-h-0 px-2.5 py-2.5 sm:px-3 sm:py-3 md:px-6">
         <div
           ref={containerRef}
-          className="flex flex-1 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c0808]/90 backdrop-blur-xl shadow-2xl relative"
+          className="flex flex-1 overflow-hidden rounded-2xl border border-border bg-card/85 dark:bg-[#0c0808]/90 backdrop-blur-xl shadow-2xl relative"
         >
           {/* Left Sidebar: Conversations List */}
           <aside
-            style={{ width: sidebarOpen ? `${sidebarWidth}px` : "0px" }}
-            className={`relative border-r border-white/[0.06] bg-black/40 flex flex-col shrink-0 h-full ${
+            style={
+              isMobile
+                ? { width: activeConversationId ? "0px" : "100%" }
+                : { width: sidebarOpen ? `${sidebarWidth}px` : "0px" }
+            }
+            className={`relative border-r border-border bg-surface-container-low/60 flex flex-col shrink-0 h-full ${
               isDraggingSidebar ? "" : "transition-all duration-200 ease-out"
             } ${
-              sidebarOpen
+              isMobile
+                ? activeConversationId
+                  ? "hidden"
+                  : "w-full"
+                : sidebarOpen
                 ? ""
                 : "w-0 -translate-x-full md:w-0 md:translate-x-0 overflow-hidden border-none"
             }`}
           >
             {/* Sidebar Top: New Chat + Collapse */}
-            <div className="p-3 border-b border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
+            <div className="p-3 border-b border-border flex items-center justify-between gap-2 shrink-0">
               <Button
                 onClick={() => {
                   setIsModalOpen(true);
                   setConnectionFeedback(null);
                 }}
-                className="flex-1 justify-start gap-2 rounded-xl bg-white/[0.08] text-white hover:bg-white/[0.14] text-xs font-semibold h-9 shadow-sm"
+                className="flex-1 justify-start gap-2 rounded-xl bg-primary/10 text-primary dark:bg-white/[0.08] dark:text-white hover:bg-primary/20 dark:hover:bg-white/[0.14] text-xs font-semibold h-9 shadow-sm"
               >
                 <span className="text-base leading-none font-light">+</span>
                 <span>New Chat</span>
@@ -680,12 +703,12 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                       value={filterQuery}
                       onChange={(e) => setFilterQuery(e.target.value)}
                       placeholder="Search chats..."
-                      className="h-8 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-primary focus:outline-none"
+                      className="h-8 w-full rounded-xl border border-border bg-surface-container px-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                     />
                     {filterQuery && (
                       <button
                         onClick={() => setFilterQuery("")}
-                        className="absolute right-2.5 top-2 text-xs text-zinc-500 hover:text-white"
+                        className="absolute right-2.5 top-2 text-xs text-muted-foreground hover:text-foreground"
                       >
                         ✕
                       </button>
@@ -705,7 +728,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
 
                   {filteredConversations.length === 0 && !conversationsQuery.isLoading && (
                     <div className="p-6 text-center">
-                      <p className="text-xs text-zinc-500">
+                      <p className="text-xs text-muted-foreground">
                         {filterQuery ? "No matches found" : "No conversations yet"}
                       </p>
                     </div>
@@ -720,10 +743,10 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                       <button
                         key={conv.id}
                         onClick={() => handleSelectConversation(conv.id)}
-                        className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-all ${
+                        className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-left transition-all duration-200 ${
                           isSelected
-                            ? "bg-white/[0.08] text-white border-white/10 shadow-sm"
-                            : "border-transparent hover:bg-white/[0.03] text-zinc-300 hover:text-white"
+                            ? "bg-primary/10 text-primary dark:bg-white/[0.08] dark:text-white border-primary/40 shadow-md shadow-primary/5 pl-3"
+                            : "border-transparent hover:bg-surface-container hover:pl-3 text-muted-foreground hover:text-foreground"
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -732,7 +755,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                             <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-[#0c0808]" />
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold truncate flex items-center gap-1.5">
+                            <p className="text-xs font-semibold truncate flex items-center gap-1.5 text-foreground">
                               <span>{title}</span>
                               {other?.isAi && (
                                 <span className="rounded bg-primary/20 text-[9px] text-primary px-1 font-mono">
@@ -740,7 +763,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                                 </span>
                               )}
                             </p>
-                            <p className="text-[11px] text-zinc-400 truncate mt-0.5">
+                            <p className="text-[11px] text-muted-foreground truncate mt-0.5">
                               {conv.lastMessage
                                 ? conv.lastMessage.type === "voice"
                                   ? "🎙️ Voice message"
@@ -784,29 +807,29 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                     {requestsQuery.data!.incoming.map((req) => (
                       <div
                         key={req.id}
-                        className="flex flex-col gap-2 p-2.5 rounded-xl border border-white/10 bg-white/[0.04]"
+                        className="flex flex-col gap-2 p-2.5 rounded-xl border border-border bg-surface-container"
                       >
                         <div className="flex items-center gap-2 min-w-0">
                           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary font-semibold text-xs border border-primary/30">
                             {req.user.name.charAt(0).toUpperCase()}
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="text-xs font-semibold text-white truncate">{req.user.name}</p>
-                            <p className="text-[10px] text-zinc-400 truncate">{req.user.email}</p>
+                            <p className="text-xs font-semibold text-foreground truncate">{req.user.name}</p>
+                            <p className="text-[10px] text-muted-foreground truncate">{req.user.email}</p>
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => acceptRequestMutation.mutate(req.id)}
                             disabled={acceptRequestMutation.isPending}
-                            className="flex-1 py-1 px-2 rounded-lg bg-primary text-black font-semibold text-xs hover:bg-primary/90 transition-colors"
+                            className="flex-1 py-1 px-2 rounded-lg bg-primary text-white font-semibold text-xs hover:bg-primary/90 transition-colors"
                           >
                             {tChat("accept")}
                           </button>
                           <button
                             onClick={() => rejectRequestMutation.mutate(req.id)}
                             disabled={rejectRequestMutation.isPending}
-                            className="py-1 px-2.5 rounded-lg bg-white/10 text-zinc-300 hover:text-white font-medium text-xs hover:bg-white/20 transition-colors"
+                            className="py-1 px-2.5 rounded-lg bg-surface-container-high text-muted-foreground hover:text-foreground font-medium text-xs hover:bg-surface-container transition-colors border border-border"
                           >
                             {tChat("decline")}
                           </button>
@@ -820,28 +843,28 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                 {Boolean(requestsQuery.data?.outgoing && requestsQuery.data.outgoing.length > 0) && (
                   <div className="space-y-1.5">
                     <div className="px-2">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                         {tChat("outgoingRequests")} ({requestsQuery.data!.outgoing.length})
                       </span>
                     </div>
                     {requestsQuery.data!.outgoing.map((req) => (
                       <div
                         key={req.id}
-                        className="flex items-center justify-between p-2 rounded-xl border border-white/5 bg-white/[0.02]"
+                        className="flex items-center justify-between p-2 rounded-xl border border-border bg-surface-container-low"
                       >
                         <div className="flex items-center gap-2 min-w-0">
-                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-zinc-300 font-semibold text-xs">
+                          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-container text-foreground font-semibold text-xs">
                             {req.user.name.charAt(0).toUpperCase()}
                           </div>
                           <div className="min-w-0">
-                            <p className="text-xs font-medium text-zinc-200 truncate">{req.user.name}</p>
-                            <span className="text-[10px] text-amber-400/90">{tChat("requestSent")}</span>
+                            <p className="text-xs font-medium text-foreground truncate">{req.user.name}</p>
+                            <span className="text-[10px] text-amber-500 font-medium">{tChat("requestSent")}</span>
                           </div>
                         </div>
                         <button
                           onClick={() => cancelRequestMutation.mutate(req.id)}
                           disabled={cancelRequestMutation.isPending}
-                          className="text-[11px] text-zinc-400 hover:text-white px-2 py-0.5 rounded hover:bg-white/10 transition-colors"
+                          className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-0.5 rounded hover:bg-surface-container transition-colors"
                         >
                           {tChat("cancelRequest")}
                         </button>
@@ -853,7 +876,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                 {/* Connected Friends List */}
                 <div className="space-y-1.5">
                   <div className="px-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                       {tChat("friendsList")} ({friendsQuery.data?.length ?? 0})
                     </span>
                   </div>
@@ -867,13 +890,13 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
 
                   {!friendsQuery.isLoading && friendsQuery.data?.length === 0 && (
                     <div className="p-6 text-center space-y-3">
-                      <p className="text-xs text-zinc-400">{tChat("noFriends")}</p>
+                      <p className="text-xs text-muted-foreground">{tChat("noFriends")}</p>
                       <Button
                         onClick={() => {
                           setIsModalOpen(true);
                           setConnectionFeedback(null);
                         }}
-                        className="h-8 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-xs font-semibold text-white"
+                        className="h-8 px-3 rounded-xl bg-primary/10 hover:bg-primary/20 text-xs font-semibold text-primary"
                       >
                         + Find Friends
                       </Button>
@@ -883,7 +906,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                   {friendsQuery.data?.map((friend: FriendItem) => (
                     <div
                       key={friend.id}
-                      className="group flex items-center justify-between p-2 rounded-xl border border-transparent hover:border-white/10 hover:bg-white/[0.04] transition-all"
+                      className="group flex items-center justify-between p-2 rounded-xl border border-transparent hover:border-border hover:bg-surface-container transition-all"
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary font-semibold text-xs border border-primary/30">
@@ -891,8 +914,8 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                           <span className="absolute bottom-0 right-0 h-2 w-2 rounded-full bg-emerald-500 ring-2 ring-[#0c0808]" />
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-white truncate">{friend.name}</p>
-                          <p className="text-[10px] text-zinc-400 truncate">{friend.email}</p>
+                          <p className="text-xs font-semibold text-foreground truncate">{friend.name}</p>
+                          <p className="text-[10px] text-muted-foreground truncate">{friend.email}</p>
                         </div>
                       </div>
 
@@ -925,8 +948,8 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
             )}
           </aside>
 
-          {/* Draggable Resizer Handle */}
-          {sidebarOpen && (
+          {/* Drag Resize Handle (Desktop Only) */}
+          {!isMobile && sidebarOpen && (
             <div
               onMouseDown={(e) => {
                 e.preventDefault();
@@ -943,22 +966,37 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
           )}
 
           {/* Right Main Chat Thread Area */}
-          <div className="flex-1 flex flex-col min-w-0 bg-transparent h-full">
+          <div
+            className={`flex-1 flex flex-col min-w-0 bg-transparent h-full ${
+              isMobile && !activeConversationId ? "hidden" : "flex w-full"
+            }`}
+          >
             {activeConversation ? (
               <>
                 {/* Active Chat Top Header */}
-                <div className="flex h-12 shrink-0 items-center justify-between border-b border-white/[0.06] px-4 bg-white/[0.02]">
-                  <div className="flex items-center gap-3 min-w-0">
-                    {!sidebarOpen && (
+                <div className="flex h-12 shrink-0 items-center justify-between border-b border-white/[0.06] px-3 sm:px-4 bg-white/[0.02]">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                    {isMobile ? (
                       <button
-                        onClick={() => setSidebarOpen(true)}
-                        className="rounded-xl p-1.5 text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors"
-                        title="Open sidebar"
+                        onClick={handleBackToList}
+                        className="rounded-xl p-1.5 text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors text-sm font-semibold flex items-center gap-1 shrink-0"
+                        title="Back to chats"
                       >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
-                        </svg>
+                        <span className="text-base">←</span>
                       </button>
+                    ) : (
+                      !sidebarOpen && (
+                        <button
+                          onClick={() => setSidebarOpen(true)}
+                          className="rounded-xl px-2.5 py-1.5 bg-white/[0.08] border border-white/[0.12] text-zinc-300 hover:text-white hover:bg-white/[0.16] hover:scale-105 active:scale-95 transition-all shadow-md flex items-center gap-1.5 shrink-0 text-xs font-semibold cursor-pointer"
+                          title="Open sidebar"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                          </svg>
+                          <span className="hidden sm:inline">Chats</span>
+                        </button>
+                      )
                     )}
 
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -967,7 +1005,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <h2 className="text-xs sm:text-sm font-semibold text-white leading-tight truncate">
+                          <h2 className="text-xs sm:text-sm font-semibold text-foreground leading-tight truncate">
                             {activeConversation.title || peer?.name || "Conversation"}
                           </h2>
                           <button
@@ -975,13 +1013,13 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                               setNewTitle(activeConversation.title || peer?.name || "");
                               setIsRenameOpen(true);
                             }}
-                            className="p-1 rounded text-zinc-500 hover:text-white hover:bg-white/10 transition-colors text-xs"
+                            className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-surface-container transition-colors text-xs"
                             title={tChat("renameChat")}
                           >
                             ✏️
                           </button>
                         </div>
-                        <div className="flex items-center gap-1.5 text-[10px] text-zinc-400">
+                        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
                           <span
                             className={`h-1.5 w-1.5 rounded-full ${
                               otherUserTyping ? "bg-primary animate-pulse" : "bg-emerald-500"
@@ -994,7 +1032,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="hidden sm:inline-block text-[10px] font-mono text-zinc-400 bg-white/[0.04] px-2 py-0.5 rounded-full border border-white/[0.06]">
+                    <span className="hidden sm:inline-block text-[10px] font-mono text-muted-foreground bg-surface-container px-2 py-0.5 rounded-full border border-border">
                       Tip: @ai for assistant
                     </span>
 
@@ -1003,7 +1041,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 gap-1 px-2.5 text-xs rounded-xl border-white/10 hover:bg-white/[0.06] text-zinc-200"
+                        className="h-7 gap-1 px-2.5 text-xs rounded-xl border-border hover:bg-surface-container text-foreground"
                         title={tChat("audioCall")}
                       >
                         📞 <span className="hidden sm:inline">{tChat("audioCall")}</span>
@@ -1015,7 +1053,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-7 gap-1 px-2.5 text-xs rounded-xl border-white/10 hover:bg-white/[0.06] text-zinc-200"
+                        className="h-7 gap-1 px-2.5 text-xs rounded-xl border-border hover:bg-surface-container text-foreground"
                         title={tChat("videoCall")}
                       >
                         📹 <span className="hidden sm:inline">{tChat("videoCall")}</span>
@@ -1030,7 +1068,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                         }
                       }}
                       disabled={deleteConversationMutation.isPending}
-                      className="h-7 w-7 flex items-center justify-center rounded-xl border border-white/10 text-zinc-400 hover:text-rose-400 hover:border-rose-500/30 hover:bg-rose-500/10 transition-colors text-xs"
+                      className="h-7 w-7 flex items-center justify-center rounded-xl border border-border text-muted-foreground hover:text-rose-500 hover:border-rose-500/30 hover:bg-rose-500/10 transition-colors text-xs"
                       title={tChat("deleteChat")}
                     >
                       🗑️
@@ -1065,11 +1103,11 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
 
                   {!messagesQuery.isLoading && !messagesQuery.isError && messages.length === 0 && (
                     <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/[0.04] text-xl mb-3 border border-white/[0.08]">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-surface-container text-xl mb-3 border border-border">
                         💬
                       </div>
-                      <p className="text-xs font-semibold text-white">No messages in this chat yet</p>
-                      <p className="text-[11px] text-zinc-400 mt-0.5">Send a message below to start the conversation.</p>
+                      <p className="text-xs font-semibold text-foreground">No messages in this chat yet</p>
+                      <p className="text-[11px] text-muted-foreground mt-0.5">Send a message below to start the conversation.</p>
                     </div>
                   )}
 
@@ -1083,7 +1121,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                         className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
                       >
                         {!isMine && (
-                          <span className="text-[10px] text-zinc-500 mb-1 px-1 flex items-center gap-1">
+                          <span className="text-[10px] text-muted-foreground mb-1 px-1 flex items-center gap-1">
                             {msg.sender.name}
                             {isAi && (
                               <span className="text-[9px] bg-primary/20 text-primary px-1 rounded font-mono">
@@ -1097,7 +1135,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                           className={`max-w-[85%] sm:max-w-[75%] rounded-2xl p-3 text-xs leading-relaxed shadow-md ${
                             isMine
                               ? "bg-primary text-white rounded-br-xs"
-                              : "border border-white/[0.08] bg-[#161214] text-zinc-200 rounded-bl-xs"
+                              : "border border-border bg-surface-container-low text-foreground rounded-bl-xs"
                           }`}
                         >
                           {msg.type === "voice" && msg.audio ? (
@@ -1109,13 +1147,13 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                           ) : (
                             <FormattedText
                               text={msg.body ?? ""}
-                              className={isMine ? "text-white" : "text-zinc-200"}
+                              className={isMine ? "text-white" : "text-foreground"}
                             />
                           )}
 
                           <div
                             className={`mt-1 text-[9px] font-mono flex items-center justify-end gap-1 ${
-                              isMine ? "text-white/70" : "text-zinc-500"
+                              isMine ? "text-white/70" : "text-muted-foreground"
                             }`}
                           >
                             <span>
@@ -1158,8 +1196,8 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                       <span className="text-[10px] text-primary mb-1 px-1 flex items-center gap-1 font-mono">
                         🤖 AI Assistant
                       </span>
-                      <div className="max-w-[85%] rounded-2xl p-3 text-xs border border-primary/30 bg-primary/10 text-white rounded-bl-xs">
-                        <FormattedText text={streamingAiText} className="text-white" />
+                      <div className="max-w-[85%] rounded-2xl p-3 text-xs border border-primary/30 bg-primary/10 text-foreground rounded-bl-xs">
+                        <FormattedText text={streamingAiText} className="text-foreground" />
                       </div>
                     </div>
                   )}
@@ -1168,9 +1206,9 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                 </div>
 
                 {/* Bottom Input Composer */}
-                <div className="border-t border-white/[0.06] p-3 bg-white/[0.01]">
+                <div className="border-t border-border p-3 bg-surface-container-low">
                   {sendError && (
-                    <p className="text-xs text-rose-400 mb-2">{sendError}</p>
+                    <p className="text-xs text-rose-500 dark:text-rose-400 mb-2">{sendError}</p>
                   )}
 
                   {/* AI Draft Tools Bar */}
@@ -1180,7 +1218,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                         type="button"
                         disabled={!inputText.trim() || optimizeMutation.isPending}
                         onClick={() => optimizeMutation.mutate(inputText.trim())}
-                        className="rounded-lg bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors border border-white/[0.06] disabled:opacity-50"
+                        className="rounded-lg bg-surface-container px-2 py-0.5 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-surface-container-high transition-colors border border-border disabled:opacity-50"
                         title="AI Rewrite / Enhance"
                       >
                         {optimizeMutation.isPending ? "✨ Enhancing..." : "✨ Enhance"}
@@ -1189,7 +1227,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                         type="button"
                         disabled={!inputText.trim() || translateMutation.isPending}
                         onClick={() => translateMutation.mutate(inputText.trim())}
-                        className="rounded-lg bg-white/[0.04] px-2 py-0.5 text-[10px] font-medium text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors border border-white/[0.06] disabled:opacity-50"
+                        className="rounded-lg bg-surface-container px-2 py-0.5 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-surface-container-high transition-colors border border-border disabled:opacity-50"
                         title="AI Translate to English"
                       >
                         {translateMutation.isPending ? "🌐 Translating..." : "🌐 Translate"}
@@ -1213,7 +1251,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                       <button
                         type="button"
                         onClick={startRecording}
-                        className="h-10 w-10 shrink-0 flex items-center justify-center rounded-xl border border-white/10 bg-black/40 text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors"
+                        className="h-10 w-10 shrink-0 flex items-center justify-center rounded-xl border border-white/10 bg-black/40 text-zinc-400 hover:text-white hover:bg-white/[0.08] hover:scale-105 active:scale-95 transition-all duration-200"
                         title="Record voice message"
                       >
                         🎙️
@@ -1222,9 +1260,13 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                       <button
                         type="button"
                         onClick={stopRecording}
-                        className="h-10 px-3 shrink-0 flex items-center gap-2 rounded-xl bg-rose-600 text-white text-xs font-semibold shadow-lg animate-pulse"
+                        className="h-10 px-3 shrink-0 flex items-center gap-2 rounded-xl bg-rose-600 text-white text-xs font-semibold shadow-lg shadow-rose-600/40 active:scale-95 transition-all"
                       >
-                        <span className="h-2 w-2 rounded-full bg-white" />
+                        <div className="flex items-center gap-0.5 h-3">
+                          <span className="w-0.5 bg-white rounded-full sound-bar-1" />
+                          <span className="w-0.5 bg-white rounded-full sound-bar-2" />
+                          <span className="w-0.5 bg-white rounded-full sound-bar-3" />
+                        </div>
                         <span>{recordingSeconds}s Stop</span>
                       </button>
                     )}
@@ -1240,7 +1282,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                       }
                       disabled={isRecording}
                       rows={1}
-                      className="flex-1 max-h-28 min-h-[40px] resize-none rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-xs text-white placeholder:text-zinc-500 focus:border-primary focus:outline-none"
+                      className="flex-1 max-h-28 min-h-[40px] resize-none rounded-xl border border-border bg-surface-container px-3 py-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:shadow-lg focus:shadow-primary/20 focus:outline-none transition-all duration-200"
                     />
 
                     {/* Send Button */}
@@ -1256,17 +1298,42 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
               </>
             ) : (
               /* No Active Chat Selected Placeholder */
-              <div className="flex flex-1 flex-col items-center justify-center py-20 text-center">
-                <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-white/[0.04] text-2xl mb-3 border border-white/[0.08]">
+              <div className="relative flex flex-1 flex-col items-center justify-center py-20 text-center">
+                {!sidebarOpen && !isMobile && (
+                  <button
+                    onClick={() => setSidebarOpen(true)}
+                    className="absolute top-4 left-4 z-20 flex items-center gap-1.5 rounded-xl px-3 py-2 bg-surface-container border border-border text-xs font-semibold text-foreground hover:bg-surface-container-high transition-all shadow-xl backdrop-blur-md cursor-pointer hover:scale-105 active:scale-95"
+                    title="Open sidebar"
+                  >
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 5l7 7-7 7M5 5l7 7-7 7" />
+                    </svg>
+                    <span>Show Chats</span>
+                  </button>
+                )}
+                <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-surface-container text-2xl mb-3 border border-border animate-float">
                   💬
                 </div>
-                <h3 className="text-sm font-semibold text-white">Select a conversation</h3>
-                <p className="text-xs text-zinc-400 mt-1 mb-4 max-w-xs">
+                <h3 className="text-sm font-semibold text-foreground">Select a conversation</h3>
+                <p className="text-xs text-muted-foreground mt-1 mb-4 max-w-xs">
                   Choose a chat from the sidebar or start a new direct message.
                 </p>
-                <Button size="sm" onClick={() => setIsModalOpen(true)} className="rounded-xl text-xs">
-                  + Start New Chat
-                </Button>
+                <div className="flex items-center gap-2">
+                  {!sidebarOpen && !isMobile && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSidebarOpen(true)}
+                      className="rounded-xl text-xs gap-1.5 border-white/10 hover:bg-white/[0.08]"
+                    >
+                      <span>📂</span>
+                      <span>Show Sidebar</span>
+                    </Button>
+                  )}
+                  <Button size="sm" onClick={() => setIsModalOpen(true)} className="rounded-xl text-xs">
+                    + Start New Chat
+                  </Button>
+                </div>
               </div>
             )}
           </div>
@@ -1276,16 +1343,16 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
       {/* New Chat & Search Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0c0808] p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
-              <h3 className="text-sm font-semibold text-white">Find People & Connect</h3>
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-sm font-semibold text-foreground">Find People & Connect</h3>
               <button
                 onClick={() => {
                   setIsModalOpen(false);
                   setSearchQuery("");
                   setConnectionFeedback(null);
                 }}
-                className="rounded-lg p-1 text-xs text-zinc-400 hover:text-white"
+                className="rounded-lg p-1 text-xs text-muted-foreground hover:text-foreground"
               >
                 ✕
               </button>
@@ -1305,19 +1372,19 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search user by name, email, or phone..."
                 autoFocus
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-primary focus:outline-none"
+                className="h-10 w-full rounded-xl border border-border bg-surface-container px-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
 
               <div className="max-h-64 overflow-y-auto space-y-1">
                 {searchUsersQuery.isLoading && (
                   <div className="space-y-2 py-2">
-                    <Skeleton className="h-12 w-full rounded-xl bg-white/[0.04]" />
-                    <Skeleton className="h-12 w-full rounded-xl bg-white/[0.04]" />
+                    <Skeleton className="h-12 w-full rounded-xl bg-surface-container" />
+                    <Skeleton className="h-12 w-full rounded-xl bg-surface-container" />
                   </div>
                 )}
 
                 {searchQuery.trim() && searchUsersQuery.data?.length === 0 && !searchUsersQuery.isLoading && (
-                  <p className="text-xs text-zinc-500 text-center py-4">No users found</p>
+                  <p className="text-xs text-muted-foreground text-center py-4">No users found</p>
                 )}
 
                 {searchUsersQuery.data?.map((targetUser: UserSearchResult) => {
@@ -1328,22 +1395,22 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                   return (
                     <div
                       key={targetUser.id}
-                      className="w-full flex items-center justify-between p-2.5 rounded-xl border border-white/[0.04] bg-white/[0.02] hover:bg-white/[0.05] transition-all text-left"
+                      className="w-full flex items-center justify-between p-2.5 rounded-xl border border-border bg-surface-container hover:bg-surface-container-high transition-all text-left"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary font-semibold text-xs border border-primary/30">
                           {targetUser.isAi ? "🤖" : targetUser.name.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-semibold text-white truncate flex items-center gap-1.5">
+                          <p className="text-xs font-semibold text-foreground truncate flex items-center gap-1.5">
                             <span>{targetUser.name}</span>
                             {targetUser.connectionStatus === "connected" && !targetUser.isAi && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-medium">
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-medium">
                                 {tChat("connected")}
                               </span>
                             )}
                           </p>
-                          <p className="text-[11px] text-zinc-400 truncate">{targetUser.email}</p>
+                          <p className="text-[11px] text-muted-foreground truncate">{targetUser.email}</p>
                         </div>
                       </div>
 
@@ -1352,20 +1419,20 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                           <button
                             onClick={() => createConversationMutation.mutate(targetUser.id)}
                             disabled={createConversationMutation.isPending}
-                            className="px-2.5 py-1 rounded-lg bg-primary text-black font-semibold text-xs hover:bg-primary/90 transition-colors"
+                            className="px-2.5 py-1 rounded-lg bg-primary text-white font-semibold text-xs hover:bg-primary/90 transition-colors"
                           >
                             Chat →
                           </button>
                         ) : isPendingSent ? (
                           <div className="flex items-center gap-1.5">
-                            <span className="text-[10px] text-amber-400 font-medium">
+                            <span className="text-[10px] text-amber-500 font-medium">
                               {tChat("requestSent")}
                             </span>
                             {targetUser.connectionRequestId && (
                               <button
                                 onClick={() => cancelRequestMutation.mutate(targetUser.connectionRequestId!)}
                                 disabled={cancelRequestMutation.isPending}
-                                className="text-[10px] text-zinc-500 hover:text-white px-1.5 py-0.5 rounded hover:bg-white/10"
+                                className="text-[10px] text-muted-foreground hover:text-foreground px-1.5 py-0.5 rounded hover:bg-surface-container-high"
                               >
                                 {tChat("cancelRequest")}
                               </button>
@@ -1380,7 +1447,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                                 }
                               }}
                               disabled={acceptRequestMutation.isPending}
-                              className="px-2 py-0.5 rounded-lg bg-primary text-black font-semibold text-xs hover:bg-primary/90"
+                              className="px-2 py-0.5 rounded-lg bg-primary text-white font-semibold text-xs hover:bg-primary/90"
                             >
                               {tChat("accept")}
                             </button>
@@ -1391,7 +1458,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                                 }
                               }}
                               disabled={rejectRequestMutation.isPending}
-                              className="px-2 py-0.5 rounded-lg bg-white/10 text-zinc-300 font-medium text-xs hover:bg-white/20"
+                              className="px-2 py-0.5 rounded-lg bg-surface-container text-muted-foreground font-medium text-xs hover:bg-surface-container-high"
                             >
                               {tChat("decline")}
                             </button>
@@ -1400,7 +1467,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                           <button
                             onClick={() => sendConnectionMutation.mutate(targetUser.id)}
                             disabled={sendConnectionMutation.isPending}
-                            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 text-white font-medium text-xs hover:bg-primary hover:text-black transition-colors"
+                            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container text-foreground font-medium text-xs hover:bg-primary hover:text-white transition-colors"
                           >
                             <span>+</span>
                             <span>{tChat("connect")}</span>
@@ -1419,12 +1486,12 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
       {/* Rename Conversation Modal */}
       {isRenameOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-150">
-          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0c0808] p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-white/[0.06] pb-3">
-              <h3 className="text-sm font-semibold text-white">{tChat("renameChat")}</h3>
+          <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-sm font-semibold text-foreground">{tChat("renameChat")}</h3>
               <button
                 onClick={() => setIsRenameOpen(false)}
-                className="rounded-lg p-1 text-xs text-zinc-400 hover:text-white"
+                className="rounded-lg p-1 text-xs text-muted-foreground hover:text-foreground"
               >
                 ✕
               </button>
@@ -1437,7 +1504,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder={tChat("nicknamePlaceholder")}
                 autoFocus
-                className="h-10 w-full rounded-xl border border-white/10 bg-black/40 px-3 text-xs text-white placeholder:text-zinc-500 focus:border-primary focus:outline-none"
+                className="h-10 w-full rounded-xl border border-border bg-surface-container px-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
               />
 
               <div className="flex items-center justify-between pt-1">
@@ -1460,7 +1527,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
                     variant="ghost"
                     size="sm"
                     onClick={() => setIsRenameOpen(false)}
-                    className="h-8 text-xs text-zinc-400 hover:text-white"
+                    className="h-8 text-xs text-muted-foreground hover:text-foreground"
                   >
                     {tChat("cancel")}
                   </Button>

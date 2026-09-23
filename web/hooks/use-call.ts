@@ -56,39 +56,185 @@ export function useCall({ accessToken, roomId, modelId, video = true, onEnhanced
   const socketRef = useRef<Socket | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const localStreamRef = useRef<MediaStream | null>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+  const screenStreamRef = useRef<MediaStream | null>(null);
 
   const [status, setStatus] = useState<CallStatus>("idle");
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [isRemoteVideoActive, setIsRemoteVideoActive] = useState(false);
   const [stats, setStats] = useState<CallStats | null>(null);
   const [warning, setWarning] = useState<CallWarning | null>(null);
   const [endedReason, setEndedReason] = useState<string | null>(null);
-  const [isVideoMuted, setIsVideoMuted] = useState(false);
+  const [isVideoMuted, setIsVideoMuted] = useState(!video);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
 
   const onEnhancedAudioFrameRef = useRef(onEnhancedAudioFrame);
   useEffect(() => {
     onEnhancedAudioFrameRef.current = onEnhancedAudioFrame;
   }, [onEnhancedAudioFrame]);
 
-  const toggleVideo = useCallback(() => {
-    setIsVideoMuted((prev) => {
-      const next = !prev;
-      localStreamRef.current?.getVideoTracks().forEach((track) => {
-        track.enabled = !next;
-      });
-      return next;
-    });
-  }, []);
-
   const cleanupMedia = useCallback(() => {
     pcRef.current?.close();
     pcRef.current = null;
+
+    cameraStreamRef.current?.getTracks().forEach((track) => track.stop());
+    cameraStreamRef.current = null;
+
+    screenStreamRef.current?.getTracks().forEach((track) => track.stop());
+    screenStreamRef.current = null;
+
     localStreamRef.current?.getTracks().forEach((track) => track.stop());
     localStreamRef.current = null;
-    setIsVideoMuted(false);
+
+    setIsVideoMuted(true);
+    setIsScreenSharing(false);
+    setIsRemoteVideoActive(false);
     setLocalStream(null);
     setRemoteStream(null);
   }, []);
+
+  const ensurePeerConnection = useCallback((socket: Socket): RTCPeerConnection => {
+    if (pcRef.current) return pcRef.current;
+    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+
+    const activeStream = screenStreamRef.current ?? cameraStreamRef.current ?? localStreamRef.current;
+    activeStream?.getVideoTracks().forEach((track) => {
+      pc.addTrack(track, activeStream);
+    });
+
+    pc.onicecandidate = (event) => {
+      if (event.candidate) {
+        socket.emit("call.ice-candidate", { roomId, candidate: event.candidate.toJSON() });
+      }
+    };
+
+    pc.ontrack = (event) => {
+      const incomingStream = event.streams[0] ?? new MediaStream([event.track]);
+      setRemoteStream(incomingStream);
+      setIsRemoteVideoActive(event.track.enabled && !event.track.muted);
+
+      event.track.onmute = () => setIsRemoteVideoActive(false);
+      event.track.onunmute = () => setIsRemoteVideoActive(true);
+      event.track.onended = () => {
+        setIsRemoteVideoActive(false);
+        setRemoteStream(null);
+      };
+    };
+
+    pcRef.current = pc;
+    return pc;
+  }, [roomId]);
+
+  const toggleVideo = useCallback(async () => {
+    const pc = pcRef.current;
+    const socket = socketRef.current;
+
+    // Case 1: Camera track already exists -> toggle mute state
+    const existingCamTrack = cameraStreamRef.current?.getVideoTracks()[0];
+    if (existingCamTrack) {
+      const willMute = existingCamTrack.enabled;
+      existingCamTrack.enabled = !willMute;
+      setIsVideoMuted(willMute);
+      return;
+    }
+
+    // Case 2: Camera not yet acquired (e.g. started as audio-only call) -> turn on
+    try {
+      const camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      cameraStreamRef.current = camStream;
+      const newTrack = camStream.getVideoTracks()[0];
+
+      if (!isScreenSharing) {
+        localStreamRef.current = camStream;
+        setLocalStream(camStream);
+      }
+      setIsVideoMuted(false);
+
+      if (pc) {
+        const videoSender = pc.getSenders().find((s) => s.track?.kind === "video");
+        if (videoSender) {
+          await videoSender.replaceTrack(newTrack);
+        } else {
+          pc.addTrack(newTrack, camStream);
+          if (socket) {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            socket.emit("call.offer", { roomId, sdp: offer });
+          }
+        }
+      }
+    } catch {
+      // Permission denied or camera unavailable
+    }
+  }, [isScreenSharing, roomId]);
+
+  const stopScreenShare = useCallback(async () => {
+    screenStreamRef.current?.getTracks().forEach((track) => track.stop());
+    screenStreamRef.current = null;
+    setIsScreenSharing(false);
+
+    const pc = pcRef.current;
+    const camTrack = cameraStreamRef.current?.getVideoTracks()[0];
+
+    if (camTrack && camTrack.readyState === "live") {
+      localStreamRef.current = cameraStreamRef.current;
+      setLocalStream(cameraStreamRef.current);
+      if (pc) {
+        const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+        if (sender) {
+          await sender.replaceTrack(camTrack);
+        }
+      }
+    } else {
+      localStreamRef.current = null;
+      setLocalStream(null);
+      if (pc) {
+        const sender = pc.getSenders().find((s) => s.track?.kind === "video");
+        if (sender) {
+          await sender.replaceTrack(null);
+        }
+      }
+    }
+  }, []);
+
+  const toggleScreenShare = useCallback(async () => {
+    if (isScreenSharing) {
+      await stopScreenShare();
+      return;
+    }
+
+    try {
+      const displayStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      screenStreamRef.current = displayStream;
+      setIsScreenSharing(true);
+      setLocalStream(displayStream);
+
+      const screenTrack = displayStream.getVideoTracks()[0];
+      screenTrack.onended = () => {
+        void stopScreenShare();
+      };
+
+      const pc = pcRef.current;
+      const socket = socketRef.current;
+
+      if (pc) {
+        const videoSender = pc.getSenders().find((s) => s.track?.kind === "video");
+        if (videoSender) {
+          await videoSender.replaceTrack(screenTrack);
+        } else {
+          pc.addTrack(screenTrack, displayStream);
+          if (socket) {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            socket.emit("call.offer", { roomId, sdp: offer });
+          }
+        }
+      }
+    } catch {
+      // User cancelled screen picker
+    }
+  }, [isScreenSharing, stopScreenShare, roomId]);
 
   const join = useCallback(async () => {
     if (!accessToken || !modelId) throw new Error("Not ready");
@@ -100,37 +246,20 @@ export function useCall({ accessToken, roomId, modelId, video = true, onEnhanced
     if (video) {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        cameraStreamRef.current = stream;
+        setIsVideoMuted(false);
       } catch {
         // Fallback to audio-only if camera access fails or is unavailable
+        setIsVideoMuted(true);
       }
+    } else {
+      setIsVideoMuted(true);
     }
     localStreamRef.current = stream;
     setLocalStream(stream);
 
     const socket = io(WS_URL, { auth: { token: accessToken }, transports: ["websocket"] });
     socketRef.current = socket;
-
-    function ensurePeerConnection(): RTCPeerConnection {
-      if (pcRef.current) return pcRef.current;
-      const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-      localStreamRef.current?.getTracks().forEach((track) => {
-        pc.addTrack(track, localStreamRef.current as MediaStream);
-      });
-      pc.onicecandidate = (event) => {
-        if (event.candidate) {
-          socket.emit("call.ice-candidate", { roomId, candidate: event.candidate.toJSON() });
-        }
-      };
-      pc.ontrack = (event) => {
-        setRemoteStream((prev) => {
-          const next = prev ?? new MediaStream();
-          next.addTrack(event.track);
-          return next;
-        });
-      };
-      pcRef.current = pc;
-      return pc;
-    }
 
     socket.on("live.audio", (frame: ArrayBuffer) => onEnhancedAudioFrameRef.current(frame));
     socket.on("live.stats", (payload: CallStats) => setStats(payload));
@@ -139,7 +268,7 @@ export function useCall({ accessToken, roomId, modelId, video = true, onEnhanced
     socket.on("call.peer-joined", () => {
       setStatus("negotiating");
       void (async () => {
-        const pc = ensurePeerConnection();
+        const pc = ensurePeerConnection(socket);
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         socket.emit("call.offer", { roomId, sdp: offer });
@@ -149,7 +278,7 @@ export function useCall({ accessToken, roomId, modelId, video = true, onEnhanced
     socket.on("call.offer", (payload: { sdp: RTCSessionDescriptionInit }) => {
       setStatus("negotiating");
       void (async () => {
-        const pc = ensurePeerConnection();
+        const pc = ensurePeerConnection(socket);
         await pc.setRemoteDescription(payload.sdp);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
@@ -196,7 +325,7 @@ export function useCall({ accessToken, roomId, modelId, video = true, onEnhanced
     }
 
     setStatus((current) => (current === "connecting" ? "waiting" : current));
-  }, [accessToken, modelId, roomId, cleanupMedia, video]);
+  }, [accessToken, modelId, roomId, cleanupMedia, video, ensurePeerConnection]);
 
   const sendFrame = useCallback((frame: ArrayBuffer) => {
     socketRef.current?.emit("live.audio", frame);
@@ -231,11 +360,14 @@ export function useCall({ accessToken, roomId, modelId, video = true, onEnhanced
     status,
     localStream,
     remoteStream,
+    isRemoteVideoActive,
     stats,
     warning,
     endedReason,
     isVideoMuted,
+    isScreenSharing,
     toggleVideo,
+    toggleScreenShare,
     join,
     sendFrame,
     leave,

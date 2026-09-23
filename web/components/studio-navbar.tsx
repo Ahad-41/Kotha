@@ -31,10 +31,10 @@ export function StudioNavbar() {
   ];
 
   return (
-    <div className="flex items-center justify-between w-full">
+    <div className="flex items-center justify-start sm:justify-between w-full overflow-x-auto no-scrollbar py-0.5">
       <nav
         aria-label="Studio Navigation"
-        className="flex items-center gap-1.5 p-1 rounded-xl border border-white/[0.08] bg-[#0c0808]/80 backdrop-blur-md shadow-lg shadow-black/20"
+        className="flex items-center gap-1 sm:gap-1.5 p-1 rounded-xl border border-border bg-card/90 backdrop-blur-md shadow-md shrink-0 min-w-full sm:min-w-0"
       >
         {tabs.map((tab) => {
           const Icon = tab.icon;
@@ -42,18 +42,18 @@ export function StudioNavbar() {
             <Link
               key={tab.href}
               href={tab.href}
-              className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+              className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all shrink-0 ${
                 tab.active
-                  ? "bg-white/[0.12] text-white shadow-sm border border-white/[0.1]"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/[0.04]"
+                  ? "bg-primary/10 text-primary dark:bg-white/[0.12] dark:text-white shadow-sm border border-primary/20 dark:border-white/[0.1] font-semibold"
+                  : "text-muted-foreground hover:text-foreground hover:bg-surface-container"
               }`}
             >
               <Icon
-                className={`w-3.5 h-3.5 ${
-                  tab.active ? "text-primary" : "text-zinc-400"
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  tab.active ? "text-primary" : "text-muted-foreground"
                 }`}
               />
-              <span>{tab.label}</span>
+              <span className="whitespace-nowrap">{tab.label}</span>
             </Link>
           );
         })}

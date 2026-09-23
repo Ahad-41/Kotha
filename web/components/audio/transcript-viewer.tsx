@@ -83,7 +83,7 @@ export function TranscriptViewer({ audioId, accessToken }: TranscriptViewerProps
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-sm font-semibold">Speech-to-Text Transcription</CardTitle>
             {!transcript && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full sm:w-auto">
                 <Select
                   value={selectedLanguage}
                   onValueChange={(val) => {
@@ -91,19 +91,20 @@ export function TranscriptViewer({ audioId, accessToken }: TranscriptViewerProps
                   }}
                   disabled={transcribeMutation.isPending || isTranscribing}
                 >
-                  <SelectTrigger className="h-8 w-36 rounded-xl border-white/10 bg-black/40 text-xs text-white">
+                  <SelectTrigger className="h-8 w-full sm:w-36 rounded-xl border border-border bg-surface-container text-xs text-foreground">
                     <SelectValue placeholder="Auto Detect" />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl border-white/10 bg-[#141010] text-xs">
-                    <SelectItem value="auto" className="text-xs">Auto Detect</SelectItem>
-                    <SelectItem value="bn" className="text-xs">Bangla (বাংলা)</SelectItem>
-                    <SelectItem value="en" className="text-xs">English</SelectItem>
+                  <SelectContent className="rounded-xl border border-border bg-popover text-popover-foreground text-xs">
+                    <SelectItem value="auto" className="text-xs hover:bg-surface-container">Auto Detect</SelectItem>
+                    <SelectItem value="bn" className="text-xs hover:bg-surface-container">Bangla (বাংলা)</SelectItem>
+                    <SelectItem value="en" className="text-xs hover:bg-surface-container">English</SelectItem>
                   </SelectContent>
                 </Select>
                 <Button
                   size="sm"
                   onClick={() => transcribeMutation.mutate()}
                   disabled={transcribeMutation.isPending || isTranscribing}
+                  className="w-full sm:w-auto text-xs"
                 >
                   {isTranscribing || transcribeMutation.isPending
                     ? "Transcribing..."

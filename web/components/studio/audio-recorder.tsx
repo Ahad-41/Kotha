@@ -95,7 +95,7 @@ export function AudioRecorder({ onRecordingComplete }: AudioRecorderProps) {
         </Alert>
       )}
 
-      <div className="flex flex-col items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.02] p-6 text-center transition-all">
+      <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-surface-container p-4 sm:p-6 text-center transition-all">
         {isRecording ? (
           <div className="space-y-4">
             <div className="relative inline-flex items-center justify-center">
@@ -105,10 +105,16 @@ export function AudioRecorder({ onRecordingComplete }: AudioRecorderProps) {
               </div>
             </div>
             <div>
-              <p className="font-mono text-xl font-bold text-white tracking-wider">
+              <div className="flex items-center justify-center gap-1 h-5 mb-1.5">
+                <span className="w-1 bg-rose-500 rounded-full sound-bar-1" />
+                <span className="w-1 bg-rose-400 rounded-full sound-bar-2" />
+                <span className="w-1 bg-rose-500 rounded-full sound-bar-3" />
+                <span className="w-1 bg-rose-400 rounded-full sound-bar-4" />
+              </div>
+              <p className="font-mono text-xl font-bold text-foreground tracking-wider">
                 {formatElapsed(elapsedSec)}
               </p>
-              <p className="text-xs text-rose-400 mt-1 animate-pulse">Recording live audio...</p>
+              <p className="text-xs text-rose-500 dark:text-rose-400 mt-1 animate-pulse">Recording live audio...</p>
             </div>
             <Button
               type="button"
@@ -122,14 +128,14 @@ export function AudioRecorder({ onRecordingComplete }: AudioRecorderProps) {
           </div>
         ) : (
           <div className="space-y-3">
-            <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-2xl bg-white/[0.04] text-xl border border-white/[0.08]">
+            <div className="flex h-12 w-12 mx-auto items-center justify-center rounded-2xl bg-surface-container-high text-xl border border-border">
               🎙️
             </div>
             <div>
-              <p className="text-xs font-medium text-zinc-300">
+              <p className="text-xs font-medium text-foreground">
                 {previewUrl ? "Recording ready to enhance" : "Capture audio from your microphone"}
               </p>
-              <p className="text-[11px] text-zinc-500 mt-0.5">
+              <p className="text-[11px] text-muted-foreground mt-0.5">
                 {previewUrl ? `Recorded duration: ${formatElapsed(elapsedSec)}` : "Click below to begin speaking"}
               </p>
             </div>
@@ -138,7 +144,7 @@ export function AudioRecorder({ onRecordingComplete }: AudioRecorderProps) {
               variant="outline"
               size="sm"
               onClick={startRecording}
-              className="rounded-xl border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium"
+              className="rounded-xl border-border bg-surface-container-high hover:bg-surface-container text-foreground text-xs font-medium"
             >
               {previewUrl ? "Record Again" : t("startRecording")}
             </Button>
@@ -146,7 +152,7 @@ export function AudioRecorder({ onRecordingComplete }: AudioRecorderProps) {
         )}
 
         {previewUrl && !isRecording && (
-          <div className="w-full mt-4 pt-4 border-t border-white/[0.06]">
+          <div className="w-full mt-4 pt-4 border-t border-border">
             <audio controls src={previewUrl} className="w-full h-9 rounded-lg" />
           </div>
         )}

@@ -27,12 +27,24 @@ export default function AssistantPage() {
   const [messages, setMessages] = useState<ChatMessageView[]>([]);
   const [inputText, setInputText] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarWidth, setSidebarWidth] = useState<number>(260);
   const [isDraggingSidebar, setIsDraggingSidebar] = useState<boolean>(false);
   const isResizingRef = useRef(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    function checkMobile() {
+      const mobile = window.innerWidth < 768;
+      setIsMobile(mobile);
+      if (mobile) setSidebarOpen(false);
+    }
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
 
   // Rename conversation state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -134,6 +146,9 @@ export default function AssistantPage() {
     setEditingId(null);
     userScrolledUpRef.current = false;
     setShowScrollBottom(false);
+    if (isMobile) {
+      setSidebarOpen(false);
+    }
     try {
       const history = await api.getMessages(accessToken, convId, undefined, 50);
       if (history && history.length > 0) {
@@ -184,6 +199,11 @@ export default function AssistantPage() {
     setMessages([]);
     setInputText("");
     setEditingId(null);
+    userScrolledUpRef.current = false;
+    setShowScrollBottom(false);
+    if (isMobile) {
+      setSidebarOpen(false);
+    }
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto";
     }
@@ -278,34 +298,40 @@ export default function AssistantPage() {
   }
 
   return (
-    <div className="dark h-screen overflow-hidden flex flex-col bg-[#050303] text-on-surface selection:bg-primary-container selection:text-white">
+    <div className="h-[100dvh] overflow-hidden flex flex-col bg-background text-on-surface selection:bg-primary-container selection:text-white transition-colors duration-300">
       {/* Top Application Navigation */}
-      <div className="shrink-0 px-3 pt-3 md:px-6">
+      <div className="shrink-0 px-3 pt-3 md:px-6 relative z-40">
         <AppHeader user={user} />
       </div>
 
       {/* Main Assistant Split Canvas */}
-      <div className="flex-1 flex min-h-0 px-3 py-3 md:px-6">
+      <div className="flex-1 flex min-h-0 px-2.5 py-2.5 sm:px-3 sm:py-3 md:px-6">
         <div
           ref={containerRef}
-          className="flex flex-1 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0c0808]/90 backdrop-blur-xl shadow-2xl relative"
+          className="flex flex-1 overflow-hidden rounded-2xl border border-border bg-card/85 dark:bg-[#0c0808]/90 backdrop-blur-xl shadow-2xl relative"
         >
           {/* Left Sidebar: Minimalist Chat History */}
           <aside
-            style={{ width: sidebarOpen ? `${sidebarWidth}px` : "0px" }}
-            className={`relative border-r border-white/[0.06] bg-black/40 flex flex-col shrink-0 h-full ${
+            style={
+              isMobile
+                ? { width: sidebarOpen ? "100%" : "0px" }
+                : { width: sidebarOpen ? `${sidebarWidth}px` : "0px" }
+            }
+            className={`relative border-r border-border bg-surface-container-low/60 flex flex-col shrink-0 h-full z-30 ${
               isDraggingSidebar ? "" : "transition-all duration-200 ease-out"
             } ${
               sidebarOpen
-                ? ""
+                ? isMobile
+                  ? "absolute inset-0 w-full"
+                  : ""
                 : "w-0 -translate-x-full md:w-0 md:translate-x-0 overflow-hidden border-none"
             }`}
           >
             {/* Sidebar Top: New Chat + Minimize Button */}
-            <div className="p-3 border-b border-white/[0.06] flex items-center justify-between gap-2 shrink-0">
+            <div className="p-3 border-b border-border flex items-center justify-between gap-2 shrink-0">
               <Button
                 onClick={startNewChat}
-                className="flex-1 justify-start gap-2 rounded-xl bg-white/[0.08] text-white hover:bg-white/[0.14] text-xs font-semibold h-9 shadow-sm"
+                className="flex-1 justify-start gap-2 rounded-xl bg-primary/10 text-primary dark:bg-white/[0.08] dark:text-white hover:bg-primary/20 dark:hover:bg-white/[0.14] text-xs font-semibold h-9 shadow-sm"
               >
                 <span className="text-base leading-none font-light">+</span>
                 <span>New Chat</span>
@@ -373,18 +399,18 @@ export default function AssistantPage() {
                           }
                         }}
                         autoFocus
-                        className="flex-1 bg-transparent text-xs text-white focus:outline-none"
+                        className="flex-1 bg-transparent text-xs text-foreground focus:outline-none"
                       />
                       <button
                         onClick={() => renameMutation.mutate({ id: session.id, title: editingTitle })}
-                        className="text-[10px] text-primary hover:text-white"
+                        className="text-[10px] text-primary hover:text-foreground"
                         title="Save"
                       >
                         ✓
                       </button>
                       <button
                         onClick={() => setEditingId(null)}
-                        className="text-[10px] text-zinc-400 hover:text-white"
+                        className="text-[10px] text-muted-foreground hover:text-foreground"
                         title="Cancel"
                       >
                         ✕
@@ -405,8 +431,8 @@ export default function AssistantPage() {
                     onClick={() => selectConversation(session.id)}
                     className={`group relative flex items-center justify-between rounded-xl px-3 py-2 text-xs transition-all cursor-pointer ${
                       isActive
-                        ? "bg-white/[0.1] text-white font-medium"
-                        : "text-zinc-400 hover:bg-white/[0.05] hover:text-zinc-200"
+                        ? "bg-primary/10 text-primary dark:bg-white/[0.1] dark:text-white font-medium"
+                        : "text-muted-foreground hover:bg-surface-container hover:text-foreground"
                     }`}
                   >
                     <span className="truncate pr-2 flex-1">{title}</span>
@@ -460,8 +486,8 @@ export default function AssistantPage() {
               })}
             </div>
 
-            {/* Draggable Resize Handle on the right border of sidebar */}
-            {sidebarOpen && (
+            {/* Draggable Resize Handle on the right border of sidebar (Desktop Only) */}
+            {!isMobile && sidebarOpen && (
               <div
                 onMouseDown={(e) => {
                   e.preventDefault();
@@ -478,13 +504,13 @@ export default function AssistantPage() {
             )}
           </aside>
 
-          {/* Right Main Conversation Area (No top header, fully minimal) */}
-          <main className="flex-1 flex flex-col h-full min-w-0 overflow-hidden bg-[#070505]/70 relative">
+          {/* Right Main Conversation Area */}
+          <main className="flex-1 flex flex-col h-full min-w-0 overflow-hidden bg-background relative">
             {/* Subtle Expand Sidebar Button when sidebar is collapsed */}
             {!sidebarOpen && (
               <button
                 onClick={() => setSidebarOpen(true)}
-                className="absolute top-4 left-4 z-20 rounded-xl p-2 bg-white/[0.06] border border-white/[0.1] text-zinc-400 hover:text-white hover:bg-white/[0.12] transition-all shadow-xl backdrop-blur-md"
+                className="absolute top-4 left-4 z-20 rounded-xl p-2 bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-surface-container transition-all shadow-xl backdrop-blur-md"
                 title="Open sidebar"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -502,10 +528,36 @@ export default function AssistantPage() {
               <div className="max-w-3xl mx-auto h-full flex flex-col justify-between">
                 {/* Ultra Minimal Welcome State */}
                 {messages.length === 0 ? (
-                  <div className="flex flex-1 flex-col items-center justify-center min-h-[50vh] text-center px-4 select-none">
-                    <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-white">
+                  <div className="flex flex-1 flex-col items-center justify-center min-h-[50vh] text-center px-4 select-none my-auto">
+                    <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-primary/10 text-primary text-2xl mb-4 border border-primary/20 animate-float shadow-lg shadow-primary/10">
+                      ✦
+                    </div>
+                    <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-foreground mb-6">
                       What can I help with today, {user?.name || "there"}?
                     </h2>
+
+                    {/* Interactive Prompt Starters */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-lg text-left">
+                      {[
+                        "How does DPDFNet v2 reduce audio noise?",
+                        "What is real-time latency in live calls?",
+                        "How to clean up background noise from podcast?",
+                        "Explain speech-to-text transcript features",
+                      ].map((promptText) => (
+                        <button
+                          key={promptText}
+                          type="button"
+                          onClick={() => {
+                            setInputText(promptText);
+                            handleSend(promptText);
+                          }}
+                          className="hover-card-lift text-left p-3 rounded-xl border border-border bg-card text-xs text-foreground hover:text-primary hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer shadow-sm"
+                        >
+                          <span className="font-semibold text-primary block mb-0.5">✦ Prompt</span>
+                          {promptText}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-6">
@@ -518,7 +570,7 @@ export default function AssistantPage() {
                           className={`flex gap-3.5 ${isUser ? "justify-end" : "justify-start"}`}
                         >
                           {!isUser && (
-                            <div className="flex h-7 w-7 shrink-0 select-none items-center justify-center rounded-lg bg-white/[0.08] text-white text-xs mt-0.5">
+                            <div className="flex h-7 w-7 shrink-0 select-none items-center justify-center rounded-lg bg-primary/10 text-primary border border-primary/20 text-xs mt-0.5">
                               ✦
                             </div>
                           )}
@@ -527,13 +579,13 @@ export default function AssistantPage() {
                             className={`group relative rounded-2xl px-4 py-3 leading-relaxed text-xs sm:text-sm transition-all ${
                               isUser
                                 ? "max-w-[85%] bg-primary text-primary-foreground font-medium shadow-sm"
-                                : "max-w-[92%] sm:max-w-[85%] bg-white/[0.03] border border-white/[0.06] text-zinc-200"
+                                : "max-w-[92%] sm:max-w-[85%] bg-surface-container-low border border-border text-foreground shadow-sm"
                             }`}
                           >
                             {msg.content ? (
                               <FormattedText text={msg.content} />
                             ) : (
-                              <div className="flex items-center gap-2 py-1 text-xs text-zinc-400">
+                              <div className="flex items-center gap-2 py-1 text-xs text-muted-foreground">
                                 <span className="h-1.5 w-1.5 rounded-full bg-primary animate-ping" />
                                 <span>Thinking...</span>
                               </div>
@@ -546,10 +598,10 @@ export default function AssistantPage() {
 
                             {/* Minimal Copy Action */}
                             {!isUser && msg.content && (
-                              <div className="mt-2 pt-1.5 flex items-center justify-end text-[11px] text-zinc-500">
+                              <div className="mt-2 pt-1.5 flex items-center justify-end text-[11px] text-muted-foreground">
                                 <button
                                   onClick={() => handleCopy(msg.content, idx)}
-                                  className="hover:text-white transition-colors"
+                                  className="hover:text-foreground transition-colors"
                                 >
                                   {copiedIndex === idx ? "Copied" : "Copy"}
                                 </button>
@@ -569,7 +621,7 @@ export default function AssistantPage() {
             {showScrollBottom && (
               <button
                 onClick={() => scrollToBottom("smooth")}
-                className="absolute bottom-20 right-6 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-[#1e1919]/90 border border-white/[0.12] text-zinc-300 hover:text-white hover:bg-white/[0.1] shadow-2xl backdrop-blur-md transition-all"
+                className="absolute bottom-20 right-6 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-surface-container shadow-2xl backdrop-blur-md transition-all"
                 title="Scroll to bottom"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -579,9 +631,9 @@ export default function AssistantPage() {
             )}
 
             {/* Pinned Bottom Input Container (STAYS FIXED AT BOTTOM ALWAYS) */}
-            <div className="shrink-0 p-3 md:p-4 bg-[#070505] border-t border-white/[0.04]">
+            <div className="shrink-0 p-3 md:p-4 bg-background border-t border-border">
               <div className="max-w-3xl mx-auto">
-                <div className="relative flex items-end rounded-2xl border border-white/[0.12] bg-[#120e0e] shadow-xl p-2 focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/40 transition-all">
+                <div className="relative flex items-end rounded-2xl border border-border bg-surface-container shadow-sm p-2 focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/40 transition-all">
                   <textarea
                     ref={textareaRef}
                     value={inputText}
@@ -598,7 +650,7 @@ export default function AssistantPage() {
                     }}
                     rows={1}
                     placeholder="Message Kotha AI..."
-                    className="flex-1 max-h-40 resize-none border-0 bg-transparent px-3 py-2 text-xs sm:text-sm text-white placeholder:text-zinc-500 focus:outline-none"
+                    className="flex-1 max-h-40 resize-none border-0 bg-transparent px-3 py-2 text-xs sm:text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
                     disabled={isStreaming}
                   />
 

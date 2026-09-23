@@ -11,16 +11,20 @@ interface UseLiveAudioOptions {
 
 /** Mic capture -> AudioWorklet -> 16 kHz PCM16 frames out, and the reverse
  * path (playFrame) for enhanced audio coming back, through a small jitter
- * buffer running inside a second AudioWorklet (see
- * public/worklets/live-*-processor.js — an AudioContext created with
- * `sampleRate: 16000` makes the browser resample both directions for us, so
- * no manual resampling is needed here or in the worklets). */
+ * buffer running inside a second AudioWorklet. Exposes real-time audio levels
+ * (0..100) for local mic and remote peer speech indicators. */
 export function useLiveAudio({ onFrame }: UseLiveAudioOptions) {
   const audioContextRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const captureNodeRef = useRef<AudioWorkletNode | null>(null);
   const playbackNodeRef = useRef<AudioWorkletNode | null>(null);
+  const localAnalyserRef = useRef<AnalyserNode | null>(null);
+  const remoteAnalyserRef = useRef<AnalyserNode | null>(null);
+  const animFrameRef = useRef<number | null>(null);
+
   const [isMuted, setIsMuted] = useState(false);
+  const [localAudioLevel, setLocalAudioLevel] = useState(0);
+  const [remoteAudioLevel, setRemoteAudioLevel] = useState(0);
 
   const onFrameRef = useRef(onFrame);
   useEffect(() => {
@@ -33,6 +37,9 @@ export function useLiveAudio({ onFrame }: UseLiveAudioOptions) {
       streamRef.current?.getAudioTracks().forEach((track) => {
         track.enabled = !next;
       });
+      if (next) {
+        setLocalAudioLevel(0);
+      }
       return next;
     });
   }, []);
@@ -50,9 +57,14 @@ export function useLiveAudio({ onFrame }: UseLiveAudioOptions) {
     ]);
 
     const source = audioContext.createMediaStreamSource(stream);
-    // numberOfOutputs: 0 is the standard "sink" pattern for a capture-only
-    // worklet — it still gets process() calls from its active input without
-    // needing to connect to the destination (which would echo the mic back).
+    
+    // Analyser for local voice activity meter
+    const localAnalyser = audioContext.createAnalyser();
+    localAnalyser.fftSize = 64;
+    localAnalyser.smoothingTimeConstant = 0.4;
+    source.connect(localAnalyser);
+    localAnalyserRef.current = localAnalyser;
+
     const captureNode = new AudioWorkletNode(audioContext, "live-capture-processor", {
       numberOfInputs: 1,
       numberOfOutputs: 0,
@@ -66,8 +78,47 @@ export function useLiveAudio({ onFrame }: UseLiveAudioOptions) {
       numberOfOutputs: 1,
       outputChannelCount: [1],
     });
-    playbackNode.connect(audioContext.destination);
+
+    // Analyser for remote peer voice activity meter
+    const remoteAnalyser = audioContext.createAnalyser();
+    remoteAnalyser.fftSize = 64;
+    remoteAnalyser.smoothingTimeConstant = 0.4;
+    playbackNode.connect(remoteAnalyser);
+    remoteAnalyser.connect(audioContext.destination);
+    remoteAnalyserRef.current = remoteAnalyser;
     playbackNodeRef.current = playbackNode;
+
+    // RAF loop to calculate smoothed 0..100 volume levels
+    const localData = new Uint8Array(localAnalyser.frequencyBinCount);
+    const remoteData = new Uint8Array(remoteAnalyser.frequencyBinCount);
+
+    const updateLevels = () => {
+      if (localAnalyserRef.current) {
+        localAnalyserRef.current.getByteFrequencyData(localData);
+        let sum = 0;
+        for (let i = 0; i < localData.length; i++) sum += localData[i];
+        const avg = sum / localData.length;
+        setLocalAudioLevel((current) => {
+          const target = Math.min(100, Math.round((avg / 120) * 100));
+          return Math.round(current * 0.7 + target * 0.3);
+        });
+      }
+
+      if (remoteAnalyserRef.current) {
+        remoteAnalyserRef.current.getByteFrequencyData(remoteData);
+        let sum = 0;
+        for (let i = 0; i < remoteData.length; i++) sum += remoteData[i];
+        const avg = sum / remoteData.length;
+        setRemoteAudioLevel((current) => {
+          const target = Math.min(100, Math.round((avg / 120) * 100));
+          return Math.round(current * 0.7 + target * 0.3);
+        });
+      }
+
+      animFrameRef.current = requestAnimationFrame(updateLevels);
+    };
+
+    animFrameRef.current = requestAnimationFrame(updateLevels);
   }, []);
 
   const playFrame = useCallback((frame: ArrayBuffer) => {
@@ -75,9 +126,20 @@ export function useLiveAudio({ onFrame }: UseLiveAudioOptions) {
   }, []);
 
   const stop = useCallback(() => {
+    if (animFrameRef.current !== null) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    localAnalyserRef.current?.disconnect();
+    localAnalyserRef.current = null;
+    remoteAnalyserRef.current?.disconnect();
+    remoteAnalyserRef.current = null;
+
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     setIsMuted(false);
+    setLocalAudioLevel(0);
+    setRemoteAudioLevel(0);
     captureNodeRef.current?.disconnect();
     captureNodeRef.current = null;
     playbackNodeRef.current?.disconnect();
@@ -86,5 +148,5 @@ export function useLiveAudio({ onFrame }: UseLiveAudioOptions) {
     audioContextRef.current = null;
   }, []);
 
-  return { start, stop, playFrame, isMuted, toggleMute };
+  return { start, stop, playFrame, isMuted, toggleMute, localAudioLevel, remoteAudioLevel };
 }

@@ -7,8 +7,14 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
   colorScheme: "dark light",
-  themeColor: "#050303",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf6f6" },
+    { media: "(prefers-color-scheme: dark)", color: "#050303" },
+  ],
 };
 
 // Type ramp from docs/DESIGN.md: Manrope for interface/body text, Space
@@ -66,10 +72,10 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang={locale}
-      className={`${manrope.variable} ${spaceGrotesk.variable} ${geistMono.variable} ${notoSansBengali.variable} dark h-full antialiased`}
+      className={`${manrope.variable} ${spaceGrotesk.variable} ${geistMono.variable} ${notoSansBengali.variable} h-full antialiased`}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col bg-[#050303] text-on-surface selection:bg-primary-container selection:text-white antialiased">
+      <body className="min-h-full flex flex-col bg-background text-foreground selection:bg-primary-container selection:text-white antialiased transition-colors duration-300">
         {/* Runs before hydration to avoid a flash of the wrong theme. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <NextIntlClientProvider>

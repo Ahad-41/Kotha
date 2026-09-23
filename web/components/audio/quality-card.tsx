@@ -35,15 +35,15 @@ export function QualityCard({ audioId, accessToken }: QualityCardProps) {
   return (
     <Card className="overflow-hidden">
       <CardHeader className="bg-muted/30 pb-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <CardTitle className="text-sm font-semibold">Audio Quality & Noise Analysis</CardTitle>
-          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+          <span className="self-start sm:self-auto rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
             Detected: {noiseType}
           </span>
         </div>
       </CardHeader>
       <CardContent className="pt-4 space-y-4">
-        <div className="grid grid-cols-2 gap-4 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 text-xs">
           <div className="rounded-lg border p-3 bg-card space-y-1.5">
             <p className="font-semibold text-muted-foreground uppercase tracking-wider text-[10px]">
               Original Audio

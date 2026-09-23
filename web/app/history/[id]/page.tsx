@@ -6,7 +6,6 @@ import { useParams, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/app-header";
-import { StudioNavbar } from "@/components/studio-navbar";
 import { JobStatusBadge } from "@/components/job-status-badge";
 import { AudioCompare } from "@/components/studio/audio-compare";
 import { QualityCard } from "@/components/audio/quality-card";
@@ -72,10 +71,9 @@ export default function HistoryDetailPage() {
   }
 
   return (
-    <div className="dark min-h-screen bg-[#050303] px-3 pt-3 pb-8 text-on-surface selection:bg-primary-container selection:text-white md:px-6">
+    <div className="min-h-screen bg-background px-3 pt-3 pb-8 text-on-surface selection:bg-primary-container selection:text-white md:px-6 transition-colors duration-300">
       <div className="mx-auto flex max-w-[1440px] flex-col gap-6">
         <AppHeader user={user} />
-        <StudioNavbar />
 
         <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
 
