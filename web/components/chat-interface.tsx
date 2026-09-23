@@ -133,6 +133,7 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const isSendingRef = useRef<boolean>(false);
 
 
   // Drag resizing for sidebar
@@ -433,7 +434,15 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
     return activeConversation.members.find((m) => m.id !== user?.id) || activeConversation.members[0];
   }, [activeConversation, user?.id]);
 
-  const messages = messagesQuery.data || [];
+  const messages = useMemo(() => {
+    const raw = messagesQuery.data || [];
+    const seen = new Set<string>();
+    return raw.filter((m) => {
+      if (!m?.id || seen.has(m.id)) return false;
+      seen.add(m.id);
+      return true;
+    });
+  }, [messagesQuery.data]);
 
   // Sending message
   const sendMessageMutation = useMutation({
@@ -446,10 +455,13 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
     },
     onSuccess: (newMsg) => {
       setSendError(null);
-      setInputText("");
       queryClient.setQueryData(
         ["chat-messages", activeConversationId, accessToken],
-        (old: MessageItem[] | undefined) => (old ? [...old, newMsg] : [newMsg]),
+        (old: MessageItem[] | undefined) => {
+          if (!old) return [newMsg];
+          if (old.some((m) => m.id === newMsg.id)) return old;
+          return [...old, newMsg];
+        },
       );
       queryClient.invalidateQueries({ queryKey: ["conversations"] });
     },
@@ -479,7 +491,12 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
   });
 
   async function handleSend() {
-    if (!inputText.trim() || !activeConversationId || sendMessageMutation.isPending) return;
+    const text = inputText.trim();
+    if (!text || !activeConversationId || sendMessageMutation.isPending || isSendingRef.current) return;
+
+    isSendingRef.current = true;
+    setInputText("");
+
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
     if (socketRef.current && activeConversationId) {
       socketRef.current.emit("typing", {
@@ -487,7 +504,15 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
         isTyping: false,
       });
     }
-    sendMessageMutation.mutate(inputText.trim());
+
+    sendMessageMutation.mutate(text, {
+      onError: () => {
+        setInputText(text);
+      },
+      onSettled: () => {
+        isSendingRef.current = false;
+      },
+    });
   }
 
   function handleInputChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
@@ -513,8 +538,9 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === "Enter" && !e.shiftKey) {
+      if (e.nativeEvent.isComposing) return;
       e.preventDefault();
-      handleSend();
+      void handleSend();
     }
   }
 
@@ -546,7 +572,11 @@ export function ChatInterface({ initialConversationId }: { initialConversationId
 
           queryClient.setQueryData(
             ["chat-messages", activeConversationId, accessToken],
-            (old: MessageItem[] | undefined) => (old ? [...old, msg] : [msg]),
+            (old: MessageItem[] | undefined) => {
+              if (!old) return [msg];
+              if (old.some((m) => m.id === msg.id)) return old;
+              return [...old, msg];
+            },
           );
           queryClient.invalidateQueries({ queryKey: ["conversations"] });
         } catch (err) {
