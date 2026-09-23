@@ -55,9 +55,11 @@ export function AppHeader({ user: propUser }: AppHeaderProps) {
   }
 
   // Close mobile drawer on route navigation
-  useEffect(() => {
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
     setIsMobileMenuOpen(false);
-  }, [pathname]);
+  }
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {

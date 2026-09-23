@@ -4,10 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
-  Check,
   Maximize2,
   Mic,
   MicOff,
@@ -83,7 +82,7 @@ function CallPageInner() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isCallChatOpen, setIsCallChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
-  const [hasUnreadInCallMessages, setHasUnreadInCallMessages] = useState(false);
+  const hasUnreadInCallMessages = false;
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Lobby pre-join state
@@ -160,18 +159,14 @@ function CallPageInner() {
 
   // Duration timer
   useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
-    if (call.status === "active") {
-      interval = setInterval(() => {
-        setDurationSeconds((sec) => sec + 1);
-      }, 1000);
-    } else if (call.status === "idle" || isInLobby) {
-      setDurationSeconds(0);
-    }
+    if (call.status !== "active") return;
+    const interval = setInterval(() => {
+      setDurationSeconds((sec) => sec + 1);
+    }, 1000);
     return () => {
-      if (interval) clearInterval(interval);
+      clearInterval(interval);
     };
-  }, [call.status, isInLobby]);
+  }, [call.status]);
 
   // Lobby Preview stream initialization
   useEffect(() => {
@@ -315,6 +310,7 @@ function CallPageInner() {
     lobbyStreamRef.current?.getTracks().forEach((t) => t.stop());
     lobbyStreamRef.current = null;
     setIsInLobby(false);
+    setDurationSeconds(0);
 
     try {
       await liveAudio.start();
@@ -379,8 +375,6 @@ function CallPageInner() {
     );
   }
 
-  const isConnected =
-    call.status === "waiting" || call.status === "negotiating" || call.status === "active";
   const isCallEnded = call.status === "ended";
 
   const reasonLabel =
